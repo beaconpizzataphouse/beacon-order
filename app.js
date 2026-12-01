@@ -319,17 +319,19 @@
     return addToCart(pizzaName, SIZE_LABELS[sizeKey] || sizeKey, toCents(price), "pizza");
   }
 
-  /* Sauces on the side, shared by the wing and pizza flows.
-     sauceQtys: [[raw wing_sauce_side name, qty], ...] in tap order.
-     $0.52 each in OUR online data ($0.50 in the POS, $0.15 in
-     Square); a qty above 1 shows as "Ranch ×3". Returns
-     { mods, parts } where parts are the detail strings. */
-  function sauceMods(sauceQtys) {
+  /* Sauces on the side. Pizzas use pizza_sauce_side (Ranch, Blue
+     Cheese, BBQ, Buffalo); wings use wing_sauce_side (those four
+     plus Carolina and Louisiana). sauceQtys: [[raw sauce name,
+     qty], ...] in tap order. $0.52 each in OUR online data ($0.50
+     in the POS, $0.15 in Square); a qty above 1 shows as
+     "Ranch ×3". Returns { mods, parts } where parts are the
+     detail strings. */
+  function sauceMods(sauceQtys, setKey) {
     var mods = [];
     var parts = (sauceQtys || []).map(function (sq) {
       var qty = sq[1] || 1;
       mods.push({ name: displayName(sq[0]),
-                  priceCents: modPrice("wing_sauce_side", sq[0]) * qty });
+                  priceCents: modPrice(setKey || "wing_sauce_side", sq[0]) * qty });
       return "+ " + displayName(sq[0]) + (qty > 1 ? " \u00d7" + qty : "");
     });
     return { mods: mods, parts: parts };
@@ -346,7 +348,7 @@
     var topMods = pickedNames.map(function (n) {
       return { name: displayName(n), priceCents: modPrice(setKey, n) };
     });
-    var s = sauceMods(sauceQtys);
+    var s = sauceMods(sauceQtys, "pizza_sauce_side");
     var mods = topMods.concat(s.mods);
     var priceCents = toCents(price);
     for (var i = 0; i < mods.length; i++) priceCents += mods[i].priceCents;
@@ -390,7 +392,7 @@
     }
     var leftMods = sideMods("left", leftPicks);
     var rightMods = sideMods("right", rightPicks);
-    var s = sauceMods(sauceQtys);
+    var s = sauceMods(sauceQtys, "pizza_sauce_side");
     var mods = leftMods.concat(rightMods, s.mods);
     var priceCents = toCents(price);
     for (var i = 0; i < mods.length; i++) priceCents += mods[i].priceCents;
@@ -428,7 +430,7 @@
       parts.push("All Drums");
     }
     if (dryRub) parts.push("Spicy dry rub");
-    var s = sauceMods(sauceQtys);
+    var s = sauceMods(sauceQtys, "wing_sauce_side");
     mods = mods.concat(s.mods);
     if (s.parts.length) parts.push(s.parts.join(", "));
     var total = priceCents;
@@ -1286,7 +1288,7 @@
         footHTML = footBackHTML("Back");
       } else if (f.step === "sauces") {
         s = "Sauces on the side? (optional)";
-        html = modOptions("wing_sauce_side").map(function (o) {
+        html = modOptions("pizza_sauce_side").map(function (o) {
           return sauceStepperHTML(o, f.sauces[o.name] || 0);
         }).join("");
         footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
