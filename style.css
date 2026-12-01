@@ -401,6 +401,30 @@ body.cart-open .cart-close-btn { display: block; }
   color: var(--muted);
 }
 
+/* ---------- card payment modal ---------- */
+.card-container {
+  min-height: 56px;
+  margin-top: 16px;
+  padding: 6px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.pay-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.pay-actions .cancel-btn { margin-top: 0; flex: 1 1 0; }
+.pay-actions .place-btn { margin-top: 0; flex: 2 1 0; }
+.pay-secure {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pay-card .place-error { min-height: 22px; }
+
 /* ---------- mobile cart bar ---------- */
 .cart-bar {
   position: fixed;
@@ -472,6 +496,10 @@ body.orders-open .cart-bar { display: none; }
   color: var(--amber-ink);
   font-size: 14px;
   font-weight: 700;
+}
+.order-status.paid {
+  background: #dcfce7;
+  color: var(--green-dark);
 }
 .order-items { margin: 10px 0 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
 .order-items li::marker { color: var(--muted); }
@@ -550,6 +578,7 @@ body.orders-open .cart-bar { display: none; }
 }
 .confirm-total { font-size: 22px; font-weight: 800; margin: 8px 0; }
 .confirm-demo { color: var(--amber-ink); font-weight: 700; font-size: 16px; margin: 8px 0; }
+.confirm-demo.paid { color: var(--green); }
 .confirm-pay { color: var(--muted); font-size: 16px; margin: 8px 0 0; }
 
 /* ---------- modifier flow modal ---------- */
