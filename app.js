@@ -1,10 +1,12 @@
 /* ================================================================
    BEACON ORDER — customer online ordering (pickup)
    ----------------------------------------------------------------
-   PREVIEW. Orders are saved to this device's localStorage and do
-   NOT reach the kitchen. Payment is at pickup — there is no card
-   flow here yet (phase 2: Square card payment + order routing to
-   the kitchen display).
+   Card payment is live: the customer pays by card at checkout
+   (Square Web Payments SDK), the Worker charges the card via
+   Square CreatePayment, and the paid order is saved locally AND
+   sent to the kitchen display (beacon-kds polls the Worker's
+   /orders endpoint). An order only reaches the kitchen once it
+   is paid — a failed payment saves nothing and keeps the cart.
 
    Menu data comes from menu.js — the POS catalog (Square Item
    Library export, Nov 21 2026) with EVERY price +3% (online
@@ -18,15 +20,25 @@
    Money is handled in integer cents everywhere to avoid float
    rounding. Tax is 6%.
 
-   TO WIRE UP SQUARE LATER: replace placeOrder()'s localStorage
-   save with a Square Web Payments checkout + Orders API
-   create-order call, and have the kitchen display (beacon-kds)
-   read the same orders. The order shape already matches what the
-   KDS expects:
-     { number, type: "pickup", name, phone,
+   SQUARE CHECKOUT — how it works (see square-app.md):
+     placeOrder() still builds + saves an order locally, but the
+     checkout button now opens a card form (Square Web Payments
+     SDK, Production Application ID below). On "Pay", the SDK
+     tokenizes the card (card details never touch our site), the
+     token + order go to the Cloudflare Worker POST /pay, and
+     only on success is the order saved locally with paymentId
+     and status "Paid" — the Worker also stores it in KV, where
+     the KDS picks it up. On failure the error is shown and the
+     cart stays intact. Idempotency: one key per order, reused
+     when retrying the same charge attempt (token reused too, so
+     Square replays the original payment instead of charging
+     twice); after a definitive decline a fresh key + fresh token
+     are used, because Square binds a key to its request body.
+     The order shape already matches what the KDS expects:
+     { number, orderId, type: "pickup", name, phone,
        pickupDay: "Tue Dec 2", pickupTime: "5:30 PM",
        items: [{ name, size, qty, priceCents, notes, detail,
-                 mods: [{ name, priceCents }] }],
+                 mods: [{ name, priceCents }], category }],
        subtotalCents, taxCents, totalCents, placedAt, status }
    ================================================================ */
 (function () {
@@ -38,7 +50,17 @@
 
   var ORDERS_KEY = "beacon-order-orders-v1";
   var COUNTER_KEY = "beacon-order-counter-v1";
+  var DEVICE_KEY = "beacon-order-device-v1";
   var FIRST_ORDER_NUMBER = 101;
+
+  /* Square checkout — Production Application ID (public) and the
+     Beacon location. The secret Access Token lives only on the
+     Cloudflare Worker (env SQUARE_ACCESS_TOKEN); it is never in
+     this repo. */
+  var SQUARE_APP_ID = "sq0idp-Iy21sV5_SztEevkQJam-Aw";
+  var SQUARE_LOCATION_ID = "LECEVY8CH69FB";
+  var SQUARE_SDK_URL = "https://web.squarecdn.com/v1/square.js";
+  var WORKER_URL = "https://beacon-order-api.beaconpizzataphouse.workers.dev";
 
   var SIZE_LABELS = { "12": "12\u2033", "16": "16\u2033", "18": "18\u2033", "gf": "GF 10\u2033" };
   var SIZE_ORDER = ["12", "16", "18", "gf"];
@@ -82,7 +104,15 @@
     pickupDay: null,        // midnight timestamp of the chosen day
     pickupTime: null,       // "HH:MM" 24-hour string
     customerName: "",
-    customerPhone: ""
+    customerPhone: "",
+    /* In-flight card checkout. Created on the first Pay tap and
+       kept across retries so the same order number + idempotency
+       key are reused (see onPayClick). Discarded on cancel or
+       on a successful payment. */
+    pendingCheckout: null,  // { orderNumber, orderId, idempotencyKey,
+                            //   sourceId, lastFailure, snapshot }
+    squareCard: null,       // Square card element mounted in #card-container
+    payBusy: false          // a tokenize / /pay call is in flight
   };
 
   /* ---------------- storage (safe when unavailable) ---------------- */
@@ -103,6 +133,85 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  /* ---------------- Square checkout (pure helpers) ---------------- */
+
+  /* A stable per-device id (random UUID, stored once). Order
+     numbers start at 101 on every device, so the orderId sent to
+     the Worker is "web-<device>-<number>" — globally unique, so
+     two customers' devices can never overwrite each other in the
+     Worker's order store. */
+  function getDeviceId() {
+    var id = lsGet(DEVICE_KEY);
+    if (!id) {
+      id = newIdempotencyKey();
+      lsSet(DEVICE_KEY, id);
+    }
+    return id;
+  }
+
+  function makeOrderId(number) {
+    return "web-" + String(getDeviceId()).slice(0, 8) + "-" + number;
+  }
+
+  /* Normalize a typed phone number to E.164 for Square
+     (buyer_phone_number). US 10-digit -> +1..., 11-digit starting
+     with 1 -> +..., anything already starting with "+" keeps its
+     digits. Returns "" when it cannot be normalized — the Worker
+     then simply omits the phone number; checkout is never blocked
+     on phone format (the site only requires a non-empty phone). */
+  function normalizePhone(raw) {
+    var digits = String(raw || "").replace(/\D/g, "");
+    if (digits.length === 10) return "+1" + digits;
+    if (digits.length === 11 && digits.charAt(0) === "1") return "+" + digits;
+    if (digits.length > 11 && String(raw || "").trim().charAt(0) === "+") return "+" + digits;
+    return "";
+  }
+
+  /* UUID v4. crypto.randomUUID when available; a Math.random
+     fallback otherwise (older browsers, and the Node test harness,
+     where crypto is not defined). */
+  function newIdempotencyKey() {
+    try {
+      if (typeof crypto !== "undefined" && crypto && crypto.randomUUID) {
+        return crypto.randomUUID();
+      }
+    } catch (e) { /* fall through to the manual generator */ }
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.floor(Math.random() * 16);
+      var v = c === "x" ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  /* Build the Worker POST /pay body from a checkout snapshot.
+     The items are the cart lines in full (name, size, qty,
+     per-unit price incl. mods, notes, detail, mods, category) —
+     the Worker verifies sum(priceCents * qty) == subtotalCents
+     and stores the lines for the KDS, which needs the detail
+     (toppings/halves/flavor) and the category (station filter).
+     Pure: no DOM, no network — the tests cover it. */
+  function buildPayPayload(checkout, sourceId) {
+    var snap = checkout.snapshot;
+    return {
+      sourceId: sourceId,
+      idempotencyKey: checkout.idempotencyKey,
+      amountCents: snap.totalCents,
+      subtotalCents: snap.subtotalCents,
+      taxCents: snap.taxCents,
+      orderId: checkout.orderId,
+      number: checkout.orderNumber,
+      customerName: snap.customerName,
+      customerPhone: normalizePhone(snap.customerPhone),
+      pickupTime: snap.pickupDay + " at " + snap.pickupTime,
+      items: snap.items.map(function (l) {
+        return { name: l.name, size: l.size, qty: l.qty,
+                 priceCents: l.priceCents, notes: l.notes,
+                 detail: l.detail || "", mods: l.mods || [],
+                 category: l.category || "" };
+      })
+    };
   }
 
   /* ---------------- menu lookups ---------------- */
@@ -559,15 +668,16 @@
     return n;
   }
 
-  /* Place the order: save it on this device, clear the cart, and
-     return the saved order. PREVIEW — it does not reach the
-     kitchen; phase 2 replaces this save with a Square checkout +
-     Orders API call. */
-  function placeOrder() {
-    if (state.cart.length === 0) return null;
+  /* Build the order object from the current cart + customer +
+     pickup, without saving or clearing anything. `extra` fields
+     (paymentId, orderId) are merged in. The orderId defaults to
+     the order number as a string; the paid flow overrides it
+     with the globally-unique id sent to the Worker. */
+  function buildOrder(number, status, extra) {
     var totals = cartTotals();
     var order = {
-      number: nextOrderNumber(),
+      number: number,
+      orderId: String(number),
       type: "pickup",
       name: state.customerName.trim(),
       phone: state.customerPhone.trim(),
@@ -576,14 +686,26 @@
       items: state.cart.map(function (l) {
         return { name: l.name, size: l.size, qty: l.qty,
                  priceCents: l.priceCents, notes: l.notes,
-                 detail: l.detail || "", mods: l.mods || [] };
+                 detail: l.detail || "", mods: l.mods || [],
+                 category: l.category || "" };
       }),
       subtotalCents: totals.subtotalCents,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
       placedAt: Date.now(),
-      status: "Placed"
+      status: status
     };
+    if (extra) {
+      for (var k in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, k)) order[k] = extra[k];
+      }
+    }
+    return order;
+  }
+
+  /* Save an order to this device's list, then reset the cart and
+     the customer/pickup fields. Shared by both placement paths. */
+  function savePlacedOrder(order) {
     var list = loadOrders();
     list.push(order);
     saveOrders(list);
@@ -593,6 +715,257 @@
     state.customerPhone = "";
     defaultPickup();
     return order;
+  }
+
+  /* Place the order without payment: save it on this device and
+     clear the cart. Kept for the test harness and as the fallback
+     shape — the live checkout path is placePaidOrder() below. An
+     unpaid order never reaches the kitchen. */
+  function placeOrder() {
+    if (state.cart.length === 0) return null;
+    return savePlacedOrder(buildOrder(nextOrderNumber(), "Placed", null));
+  }
+
+  /* Place a PAID order: same save as placeOrder(), but the order
+     carries the Square paymentId and the Worker's orderId, and
+     status "Paid". The Worker already stored this order in KV
+     for the KDS when the payment succeeded — this is the local
+     copy for "My orders". The number is the one reserved when
+     checkout started (it matches the paid orderId). */
+  function placePaidOrder(paymentId, orderId, orderNumber) {
+    if (state.cart.length === 0) return null;
+    return savePlacedOrder(buildOrder(orderNumber, "Paid",
+      { paymentId: paymentId, orderId: orderId }));
+  }
+
+  /* ---------------- Square card checkout ----------------
+     The "Pay & place order" button opens a card form (Square Web
+     Payments SDK). The card is tokenized in the browser — card
+     details never touch our site — and the token + order go to
+     the Worker POST /pay. The order is only saved (locally, and
+     by the Worker into KV for the KDS) when the payment
+     succeeds. Any failure leaves the cart untouched.
+
+     Idempotency, and why the retry works the way it does:
+     - One idempotency key per order, created when checkout
+       starts. It is reused while retrying the SAME charge
+       attempt — and the card token is reused too. Square binds a
+       key to its request body, so replaying the identical
+       request returns the original payment instead of charging
+       twice. That is the "unknown outcome" case (network drop
+       after the charge may or may not have gone through).
+     - A definitive failure (card declined, Worker says ok:false)
+       means the charge did NOT happen. The next attempt mints a
+       FRESH key and a FRESH token, because the new token makes it
+       a different request and Square would reject the old key
+       with a new body. The order number stays the same.
+     - A card-form error (bad number, etc.) never sent a payment,
+       so the key is still unused and nothing changes. */
+  var sdkPromise = null;
+
+  function ensureSquareSdk() {
+    if (typeof window !== "undefined" && window.Square) {
+      return Promise.resolve(window.Square);
+    }
+    if (sdkPromise) return sdkPromise;
+    if (typeof document === "undefined" || !document.createElement) {
+      return Promise.reject(new Error("Card payments need a browser."));
+    }
+    sdkPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = SQUARE_SDK_URL;
+      s.onload = function () {
+        if (typeof window !== "undefined" && window.Square) resolve(window.Square);
+        else { sdkPromise = null; reject(new Error("Square did not load.")); }
+      };
+      s.onerror = function () { sdkPromise = null; reject(new Error("Square did not load.")); };
+      (document.head || document.body).appendChild(s);
+    });
+    return sdkPromise;
+  }
+
+  function showPayError(msg) {
+    var err = el("pay-error");
+    if (err) err.textContent = msg;
+  }
+
+  function currentPayTotals() {
+    if (state.pendingCheckout) return state.pendingCheckout.snapshot;
+    return cartTotals();
+  }
+
+  function setPayBusy(busy) {
+    state.payBusy = busy;
+    var payBtn = el("pay-btn"), cancelBtn = el("pay-cancel");
+    if (payBtn) {
+      payBtn.disabled = busy;
+      payBtn.textContent = busy ? "Processing\u2026"
+        : "Pay " + fmt(currentPayTotals().totalCents);
+    }
+    if (cancelBtn) cancelBtn.disabled = busy;
+  }
+
+  /* Freeze the cart + customer + pickup into a checkout attempt:
+     order number (reserved once), globally-unique orderId, fresh
+     idempotency key. Kept across retries within this checkout. */
+  function snapshotCheckout() {
+    var totals = cartTotals();
+    var number = nextOrderNumber();
+    return {
+      orderNumber: number,
+      orderId: makeOrderId(number),
+      idempotencyKey: newIdempotencyKey(),
+      sourceId: null,
+      lastFailure: null, // null | "unknown" | "declined"
+      snapshot: {
+        subtotalCents: totals.subtotalCents,
+        taxCents: totals.taxCents,
+        totalCents: totals.totalCents,
+        customerName: state.customerName.trim(),
+        customerPhone: state.customerPhone.trim(),
+        pickupDay: state.pickupDay != null ? pickupDayText(state.pickupDay) : "",
+        pickupTime: state.pickupTime ? timeLabel(state.pickupTime) : "",
+        items: state.cart.map(function (l) {
+          return { name: l.name, size: l.size, qty: l.qty,
+                   priceCents: l.priceCents, notes: l.notes,
+                   detail: l.detail || "", mods: l.mods || [],
+                   category: l.category || "" };
+        })
+      }
+    };
+  }
+
+  function openPayModal() {
+    var totals = cartTotals();
+    var modal = el("pay-modal");
+    var totalLine = el("pay-total-line");
+    var payBtn = el("pay-btn");
+    if (totalLine) {
+      totalLine.textContent = "Total " + fmt(totals.totalCents) +
+        " — Pickup " + (state.pickupDay != null ? pickupDayText(state.pickupDay) : "") +
+        (state.pickupTime ? " at " + timeLabel(state.pickupTime) : "");
+    }
+    if (payBtn) payBtn.textContent = "Pay " + fmt(totals.totalCents);
+    showPayError("");
+    if (modal) modal.hidden = false;
+    setPayBusy(false);
+    // Mount the Square card form. The modal must be visible first,
+    // and the mount is abandoned if the customer closed it already.
+    ensureSquareSdk().then(function (Square) {
+      var m = el("pay-modal");
+      if (!m || m.hidden) return;
+      if (state.squareCard) return;
+      var payments = Square.payments(SQUARE_APP_ID, SQUARE_LOCATION_ID);
+      return payments.card().then(function (card) {
+        var m2 = el("pay-modal");
+        if (!m2 || m2.hidden) {
+          try { var p = card.destroy(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+          return;
+        }
+        state.squareCard = card;
+        return card.attach("#card-container");
+      });
+    }).catch(function () {
+      var m = el("pay-modal");
+      if (m && !m.hidden) {
+        showPayError("Card payments couldn't load — check your connection and try again. Your order is still in the cart.");
+      }
+    });
+  }
+
+  function closePayModal() {
+    if (state.payBusy) return; // never close mid-payment
+    var modal = el("pay-modal");
+    if (modal) modal.hidden = true;
+    if (state.squareCard) {
+      try {
+        var p = state.squareCard.destroy();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) { /* already gone */ }
+      state.squareCard = null;
+    }
+    // Abandoning checkout drops the reserved number + key. The
+    // number is skipped (a gap in numbering is harmless).
+    state.pendingCheckout = null;
+  }
+
+  async function onPayClick() {
+    if (state.payBusy) return;
+    if (state.cart.length === 0) { showPayError("Your order is empty."); return; }
+    if (!state.pendingCheckout) state.pendingCheckout = snapshotCheckout();
+    var co = state.pendingCheckout;
+    setPayBusy(true);
+    showPayError("");
+
+    var sourceId = co.sourceId;
+    // Tokenize, unless this is a retry of an unanswered attempt —
+    // then reuse the token + key so Square replays the original
+    // payment instead of charging twice.
+    if (!sourceId || co.lastFailure !== "unknown") {
+      if (!state.squareCard) {
+        setPayBusy(false);
+        showPayError("The card form isn't ready yet — try again in a moment.");
+        return;
+      }
+      try {
+        var result = await state.squareCard.tokenize();
+        if (result.status !== "OK") {
+          var detail = (result.errors && result.errors[0] && result.errors[0].detail) ||
+            "Check your card details and try again.";
+          throw new Error(detail);
+        }
+        sourceId = result.token;
+        co.sourceId = sourceId;
+      } catch (e) {
+        // Card-form error: no payment was attempted, so the
+        // idempotency key is still unused and the cart is untouched.
+        setPayBusy(false);
+        showPayError((e && e.message) || "Check your card details and try again.");
+        return;
+      }
+    }
+
+    var resp, data;
+    try {
+      resp = await fetch(WORKER_URL + "/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayPayload(co, sourceId))
+      });
+      data = await resp.json();
+    } catch (e) {
+      // Network / unknown outcome: the charge may or may not have
+      // happened. Keep the key + token so a retry replays the
+      // original payment instead of charging twice.
+      co.lastFailure = "unknown";
+      setPayBusy(false);
+      showPayError("We couldn't confirm the payment — check your connection and tap Pay again. You won't be charged twice.");
+      return;
+    }
+
+    if (data && data.ok) {
+      var order = placePaidOrder(data.paymentId, co.orderId, co.orderNumber);
+      state.pendingCheckout = null;
+      setPayBusy(false);
+      closePayModal();
+      var nameInput = el("cust-name"), phoneInput = el("cust-phone");
+      if (nameInput) nameInput.value = "";
+      if (phoneInput) phoneInput.value = "";
+      setCartOpen(false);
+      renderCart();
+      renderPickup();
+      if (order) showConfirm(order);
+      return;
+    }
+    // Definitive failure (declined, etc.): the charge did not
+    // happen. Fresh key + fresh token next time — Square binds a
+    // key to its request body, and the next attempt carries a new
+    // card token. The order number stays the same.
+    co.lastFailure = "declined";
+    co.sourceId = null;
+    co.idempotencyKey = newIdempotencyKey();
+    setPayBusy(false);
+    showPayError((data && data.error) || "Payment failed — check your card and try again.");
   }
 
   function isToday(ts) {
@@ -759,7 +1132,8 @@
         '<div class="order-meta">' + when + " " + time + " &middot; Pickup " +
         esc(o.pickupDay || "") + (o.pickupTime ? " at " + esc(o.pickupTime) : "") +
         (o.name ? " &middot; " + esc(o.name) : "") + "</div>" +
-        '<span class="order-status">' + esc(o.status) + " (preview)</span>" +
+        '<span class="order-status' + (o.status === "Paid" ? " paid" : "") + '">' +
+        (o.status === "Paid" ? "Paid \u2713" : esc(o.status) + " (preview)") + "</span>" +
         "<ul class='order-items'>" + items + "</ul></div>";
     }).join("");
   }
@@ -1403,6 +1777,7 @@
   function showConfirm(order) {
     var n = el("confirm-number"), t = el("confirm-total"),
         pk = el("confirm-pickup"), items = el("confirm-items"),
+        pay = el("confirm-pay"), demo = el("confirm-demo"),
         m = el("confirm-modal");
     if (n) n.textContent = "#" + order.number;
     if (t) t.textContent = fmt(order.totalCents);
@@ -1410,6 +1785,20 @@
       pk.textContent = "Pickup " + order.pickupDay +
         (order.pickupTime ? " at " + order.pickupTime : "") +
         (order.name ? " — " + order.name : "");
+    }
+    if (pay) {
+      pay.textContent = order.status === "Paid"
+        ? "Paid by card — sent to the kitchen. We'll have it ready at your pickup time."
+        : "Pay at pickup — card or cash. We'll have it ready at your pickup time.";
+    }
+    if (demo) {
+      if (order.status === "Paid") {
+        demo.textContent = "Paid online. Show this order number when you pick up.";
+        if (demo.classList) demo.classList.add("paid");
+      } else {
+        demo.textContent = "Preview: this order was saved on this device only. It did not reach the kitchen.";
+        if (demo.classList) demo.classList.remove("paid");
+      }
     }
     if (items) {
       items.innerHTML = order.items.map(function (it) {
@@ -1554,15 +1943,11 @@
       return;
     }
     if (err) err.textContent = "";
-    var order = placeOrder();
-    if (!order) return;
-    var nameInput = el("cust-name"), phoneInput = el("cust-phone");
-    if (nameInput) nameInput.value = "";
-    if (phoneInput) phoneInput.value = "";
-    setCartOpen(false);
-    renderCart();
-    renderPickup();
-    showConfirm(order);
+    // Card checkout: the order is only saved once the payment
+    // succeeds (see onPayClick). Nothing is cleared here — a
+    // failed payment, or closing the card form, leaves the cart
+    // exactly as it was.
+    openPayModal();
   }
 
   function init() {
@@ -1609,6 +1994,13 @@
       });
     }
     if (place) place.addEventListener("click", onPlaceOrder);
+    var payModal = el("pay-modal"), payBtn = el("pay-btn"),
+        payCancel = el("pay-cancel");
+    if (payBtn) payBtn.addEventListener("click", onPayClick);
+    if (payCancel) payCancel.addEventListener("click", closePayModal);
+    if (payModal) payModal.addEventListener("click", function (e) {
+      if (e.target === payModal) closePayModal();
+    });
     if (myOrders) myOrders.addEventListener("click", function () { showView("orders"); });
     if (ordersBack) ordersBack.addEventListener("click", function () { showView("order"); });
     if (sizeOpts) sizeOpts.addEventListener("click", onSizeOptionsClick);
@@ -1652,7 +2044,16 @@
     changeQty: changeQty, removeLine: removeLine,
     setLineNotes: setLineNotes, clearCart: clearCart,
     cartTotals: cartTotals, cartCount: cartCount,
-    placeOrder: placeOrder,
+    placeOrder: placeOrder, buildOrder: buildOrder,
+    placePaidOrder: placePaidOrder,
+    SQUARE_APP_ID: SQUARE_APP_ID, SQUARE_LOCATION_ID: SQUARE_LOCATION_ID,
+    WORKER_URL: WORKER_URL,
+    getDeviceId: getDeviceId, makeOrderId: makeOrderId,
+    normalizePhone: normalizePhone,
+    newIdempotencyKey: newIdempotencyKey,
+    buildPayPayload: buildPayPayload,
+    snapshotCheckout: snapshotCheckout,
+    openPayModal: openPayModal, closePayModal: closePayModal,
     loadOrders: loadOrders, saveOrders: saveOrders,
     nextOrderNumber: nextOrderNumber,
     pickupDays: pickupDays, pickupTimes: pickupTimes,
