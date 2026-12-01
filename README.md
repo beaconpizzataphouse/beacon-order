@@ -1,9 +1,11 @@
 # Beacon Order — customer online ordering (pickup)
 
-**PREVIEW — not live for real customers yet.** Orders placed here are
-saved on the customer's own device only. They do **not** reach the
-kitchen, and there is no card payment yet — the customer pays at
-pickup (card or cash).
+**Card payment is live.** Customers pay by card at checkout (Square
+Web Payments SDK); the Cloudflare Worker charges the card via Square
+CreatePayment, and the paid order goes straight to the kitchen display
+(`beacon-kds` polls the Worker's `/orders` endpoint). An order only
+reaches the kitchen once it is paid — a failed payment saves nothing
+and keeps the cart. There is no pay-at-pickup path on this site.
 
 ## How to look at it
 
@@ -67,11 +69,20 @@ wine, seltzers, cider, NA beer, kegs) and **no dine-in-only items**
   Wednesday; Tue/Thu/Fri/Sat 12:00–9:00 PM; Sun 12:00–8:00 PM**.
   Today only offers times at least 25 minutes out. If today is
   closed, it defaults to the next open day.
-- Name + phone are required. "Place order" saves the order on the
-  device (order numbers start at #101, same as the POS) and shows a
-  confirmation: order number, pickup day/time, items, total, and
-  "Pay at pickup — we'll have it ready at your pickup time."
+- Name + phone are required. "Pay & place order" opens a card form
+  (Square Web Payments SDK — card details never touch this site).
+  On "Pay", the card is tokenized and the Worker charges it; on
+  success the order is saved on the device with paymentId and
+  status "Paid" (order numbers start at #101, same as the POS) and
+  the confirmation says "Paid by card — sent to the kitchen." On
+  failure the error is shown and the cart stays intact, so the
+  customer can fix the card and try again. A network drop while
+  paying reuses the same idempotency key + card token, so Square
+  replays the original payment instead of charging twice; a
+  declined card mints a fresh key + token for the next attempt.
 - "My orders" (top right) lists orders placed from this device.
+  Paid orders show a green "Paid ✓" pill; anything unpaid shows
+  "(preview)" and never reached the kitchen.
 
 ## Files
 
@@ -83,19 +94,38 @@ wine, seltzers, cider, NA beer, kegs) and **no dine-in-only items**
 | `menu.js` | Customer menu, all prices +3% (generated) |
 | `modifiers.js` | Toppings/flavors/add-ins, all prices +3% (generated) |
 | `build_data.py` | Regenerates `menu.js` + `modifiers.js` from the POS catalog |
-| `order-test.js` | Test harness — `node order-test.js` (77 checks, all passing) |
+| `order-test.js` | Test harness — `node order-test.js` (109 checks, all passing) |
 | `logo.png` | Beacon logo (copied from `beacon-pos/`) |
+| `worker.js` | Cloudflare Worker backend (Square CreatePayment + paid-order store) |
+| `square-app.md` | Square app, Worker endpoints, checkout + idempotency notes |
 | `README.md` | This file |
 
-## Phase 2 (not built yet)
+## How payment works
 
-1. **Square card payment at checkout** — Square Web Payments SDK
-   in place of "pay at pickup".
-2. **Order routing to the kitchen display** — send placed orders to
-   `beacon-kds` (same order shape the KDS already reads) instead of
-   localStorage, so the kitchen sees online orders like counter
-   orders. The order object already matches the KDS shape; only the
-   save step needs swapping.
+- `index.html` has a card-payment modal (`#pay-modal`, `#card-container`).
+  The Square Web Payments SDK is loaded on demand when the modal opens.
+- `app.js` `onPlaceOrder()` validates name/phone/pickup, then opens the
+  card form. `onPayClick()` tokenizes the card, POSTs to the Worker
+  `/pay` (`{sourceId, idempotencyKey, amountCents, subtotalCents,
+  taxCents, orderId, number, customerName, customerPhone (E.164),
+  pickupTime, items}`), and only on success saves the order locally
+  with `paymentId` + status `"Paid"`.
+- The Worker (`worker.js`) verifies the money math (lines sum to
+  subtotal, tax = 6%, subtotal + tax = total), charges via Square
+  CreatePayment (location `LECEVY8CH69FB`), and stores the paid order
+  in KV `ORDERS` under `order:<orderId>`. The KDS polls
+  `GET /orders?since=<ISO>`. `orderId` is `web-<device>-<number>`
+  (globally unique — order numbers alone start at 101 on every
+  device); `number` is the customer-facing order number the KDS shows.
+- Deploy: the site is static (GitHub Pages). The Worker + secret
+  (`SQUARE_ACCESS_TOKEN`) are deployed separately — see `square-app.md`.
+
+## Phase 2 (deployed live Nov 30 — end-to-end test pending)
+
+1. **Square card payment at checkout** — DONE (see above).
+2. **Order routing to the kitchen display** — DONE: paid orders land
+   in the Worker KV and `beacon-kds` polls `/orders` every 15s.
 3. **Retire Square Online** — once this is live and tested, the
    Square Online store (beaconpizzaandtaphouse.com) can be turned
-   off. Until then it stays up untouched.
+   off. Until then it stays up untouched. Still to do: end-to-end
+   test (sandbox first, then a small live payment + refund).
