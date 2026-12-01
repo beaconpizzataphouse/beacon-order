@@ -105,6 +105,7 @@
     pickupTime: null,       // "HH:MM" 24-hour string
     customerName: "",
     customerPhone: "",
+    marketingOptIn: false, // coupon texts opt-in (cust-coupons checkbox)
     /* In-flight card checkout. Created on the first Pay tap and
        kept across retries so the same order number + idempotency
        key are reused (see onPayClick). Discarded on cancel or
@@ -204,6 +205,7 @@
       number: checkout.orderNumber,
       customerName: snap.customerName,
       customerPhone: normalizePhone(snap.customerPhone),
+      marketingOptIn: snap.marketingOptIn === true,
       pickupTime: snap.pickupDay + " at " + snap.pickupTime,
       items: snap.items.map(function (l) {
         return { name: l.name, size: l.size, qty: l.qty,
@@ -683,6 +685,7 @@
       type: "pickup",
       name: state.customerName.trim(),
       phone: state.customerPhone.trim(),
+      marketingOptIn: state.marketingOptIn === true,
       pickupDay: state.pickupDay != null ? pickupDayText(state.pickupDay) : "",
       pickupTime: state.pickupTime ? timeLabel(state.pickupTime) : "",
       items: state.cart.map(function (l) {
@@ -715,6 +718,7 @@
     clearCart();
     state.customerName = "";
     state.customerPhone = "";
+    state.marketingOptIn = false;
     defaultPickup();
     return order;
   }
@@ -825,6 +829,7 @@
         totalCents: totals.totalCents,
         customerName: state.customerName.trim(),
         customerPhone: state.customerPhone.trim(),
+        marketingOptIn: state.marketingOptIn === true,
         pickupDay: state.pickupDay != null ? pickupDayText(state.pickupDay) : "",
         pickupTime: state.pickupTime ? timeLabel(state.pickupTime) : "",
         items: state.cart.map(function (l) {
@@ -953,6 +958,8 @@
       var nameInput = el("cust-name"), phoneInput = el("cust-phone");
       if (nameInput) nameInput.value = "";
       if (phoneInput) phoneInput.value = "";
+      var couponsInput = el("cust-coupons");
+      if (couponsInput) couponsInput.checked = false;
       setCartOpen(false);
       renderCart();
       renderPickup();
@@ -1961,6 +1968,7 @@
         backdrop = el("cart-backdrop"),
         days = el("pickup-days"), times = el("pickup-times"),
         nameInput = el("cust-name"), phoneInput = el("cust-phone"),
+        couponsInput = el("cust-coupons"),
         place = el("place-btn"),
         myOrders = el("my-orders-btn"), ordersBack = el("orders-back-btn"),
         sizeOpts = el("size-options"), sizeCancel = el("size-cancel"),
@@ -1993,6 +2001,11 @@
         state.customerPhone = phoneInput.value;
         phoneInput.classList.remove("invalid");
         renderPlaceButton();
+      });
+    }
+    if (couponsInput) {
+      couponsInput.addEventListener("change", function () {
+        state.marketingOptIn = !!couponsInput.checked;
       });
     }
     if (place) place.addEventListener("click", onPlaceOrder);
