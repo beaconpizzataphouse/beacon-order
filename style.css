@@ -374,6 +374,23 @@ body.cart-open .cart-close-btn { display: block; }
 }
 .field-input:focus { outline: none; border-color: var(--accent); }
 .field-input.invalid { border-color: var(--accent); }
+.coupon-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+}
+.coupon-optin input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  accent-color: var(--green);
+}
 .place-error {
   min-height: 22px;
   margin: 10px 0 0;
