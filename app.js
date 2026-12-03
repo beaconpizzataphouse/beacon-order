@@ -326,16 +326,22 @@
      plus Carolina and Louisiana). sauceQtys: [[raw sauce name,
      qty], ...] in tap order. $0.52 each in OUR online data ($0.50
      in the POS, $0.15 in Square); a qty above 1 shows as
-     "Ranch ×3". Returns { mods, parts } where parts are the
-     detail strings. */
+     "Ranch ×3". Returns { mods, parts } where parts is a single
+     labeled detail string — "Side sauce: Ranch" or
+     "Side sauces: Ranch, BBQ" — so the kitchen ticket says plainly
+     that these are sauces on the side, not toppings or a wing
+     flavor. The `mods` keep the plain sauce names for pricing
+     and the Square order. */
   function sauceMods(sauceQtys, setKey) {
     var mods = [];
-    var parts = (sauceQtys || []).map(function (sq) {
+    var names = (sauceQtys || []).map(function (sq) {
       var qty = sq[1] || 1;
       mods.push({ name: displayName(sq[0]),
                   priceCents: modPrice(setKey || "wing_sauce_side", sq[0]) * qty });
-      return "+ " + displayName(sq[0]) + (qty > 1 ? " \u00d7" + qty : "");
+      return displayName(sq[0]) + (qty > 1 ? " \u00d7" + qty : "");
     });
+    var label = names.length > 1 ? "Side sauces: " : "Side sauce: ";
+    var parts = names.length ? [label + names.join(", ")] : [];
     return { mods: mods, parts: parts };
   }
 
@@ -1771,6 +1777,14 @@
     state.pendingPizza = pizza;
     var title = el("size-modal-title");
     if (title) title.textContent = pizza.name;
+    /* Show what comes on the pizza right in the size picker, so
+       customers see it before they pick a size — same Square
+       description as the (i) popup and the laptop hover. */
+    var desc = el("size-modal-desc");
+    if (desc) {
+      desc.textContent = pizza.description || "";
+      desc.hidden = !pizza.description;
+    }
     var opts = el("size-options");
     if (opts) {
       opts.innerHTML = SIZE_ORDER.map(function (s) {

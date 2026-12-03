@@ -177,7 +177,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   cursor: pointer;
   z-index: 1;
 }
-.desc-text { color: var(--ink); font-size: 18px; line-height: 1.5; }
+.modal-card .desc-text { color: var(--ink); font-size: 18px; line-height: 1.5; }
 .grid-empty {
   grid-column: 1 / -1;
   padding: 28px 0;
