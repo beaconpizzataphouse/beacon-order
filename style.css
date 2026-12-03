@@ -144,6 +144,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-weight: 800;
 }
 .item-btn {
+  position: relative;
   min-height: 84px;
   padding: 12px;
   text-align: left;
@@ -156,6 +157,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 .item-name { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; }
 .item-price { display: block; margin-top: 6px; font-size: 16px; color: var(--muted); }
 .item-btn.pizza .item-price { color: var(--accent); font-weight: 700; }
+/* Info (i) button on items that have a description — the phone-friendly
+   way to see what's on it. Tapping it opens a popup; tapping the rest
+   of the item still adds it to the cart. */
+.item-btn.has-desc .item-name { padding-right: 44px; }
+.item-info {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 1;
+}
+.desc-text { color: var(--ink); font-size: 18px; line-height: 1.5; }
 .grid-empty {
   grid-column: 1 / -1;
   padding: 28px 0;

@@ -995,8 +995,10 @@
 
   function itemButtonHTML(item, categoryId) {
     var title = item.description ? ' title="' + esc(item.description) + '"' : "";
-    return '<button type="button" class="item-btn" data-name="' + esc(item.name) +
-      '" data-price="' + item.price + '" data-cat="' + categoryId + '"' + title + '>' +
+    var info = item.description ?
+      '<span class="item-info" role="button" aria-label="About ' + esc(item.name) + '" data-desc="' + esc(item.description) + '" data-item="' + esc(item.name) + '">&#9432;</span>' : "";
+    return '<button type="button" class="item-btn' + (item.description ? " has-desc" : "") + '" data-name="' + esc(item.name) +
+      '" data-price="' + item.price + '" data-cat="' + categoryId + '"' + title + '>' + info +
       '<span class="item-name">' + esc(item.name) + "</span>" +
       '<span class="item-price">' + fmt(toCents(item.price)) + "</span></button>";
   }
@@ -1004,7 +1006,9 @@
   function pizzaButtonHTML(pizza) {
     var low = Math.min(pizza.sizes["12"], pizza.sizes["16"], pizza.sizes["18"], pizza.sizes["gf"]);
     var title = pizza.description ? ' title="' + esc(pizza.description) + '"' : "";
-    return '<button type="button" class="item-btn pizza" data-pizza="' + esc(pizza.name) + '"' + title + '>' +
+    var info = pizza.description ?
+      '<span class="item-info" role="button" aria-label="About ' + esc(pizza.name) + '" data-desc="' + esc(pizza.description) + '" data-item="' + esc(pizza.name) + '">&#9432;</span>' : "";
+    return '<button type="button" class="item-btn pizza' + (pizza.description ? " has-desc" : "") + '" data-pizza="' + esc(pizza.name) + '"' + title + '>' + info +
       '<span class="item-name">' + esc(pizza.name) + "</span>" +
       '<span class="item-price">from ' + fmt(toCents(low)) + "</span></button>";
   }
@@ -1785,6 +1789,20 @@
     if (modal) modal.hidden = true;
   }
 
+  /* Item description popup — the phone-friendly version of the hover
+     tooltip. Tapping the (i) on an item shows what comes on it; the
+     item itself still adds to the cart with one tap. */
+  function openDescModal(name, desc) {
+    var modal = el("desc-modal"), t = el("desc-modal-title"), d = el("desc-modal-text");
+    if (t) t.textContent = name || "";
+    if (d) d.textContent = desc || "";
+    if (modal) modal.hidden = false;
+  }
+  function closeDescModal() {
+    var modal = el("desc-modal");
+    if (modal) modal.hidden = true;
+  }
+
   function showConfirm(order) {
     var n = el("confirm-number"), t = el("confirm-total"),
         pk = el("confirm-pickup"), items = el("confirm-items"),
@@ -1860,6 +1878,8 @@
   }
 
   function onGridClick(e) {
+    var infoBtn = closestBtn(e.target, "data-desc");
+    if (infoBtn) { openDescModal(infoBtn.getAttribute("data-item"), infoBtn.getAttribute("data-desc")); return; }
     var pizzaBtn = closestBtn(e.target, "data-pizza");
     if (pizzaBtn) { openSizePicker(pizzaBtn.getAttribute("data-pizza")); return; }
     var itemBtn = closestBtn(e.target, "data-name");
@@ -2025,6 +2045,11 @@
     if (confirmDone) confirmDone.addEventListener("click", hideConfirm);
     if (sizeModal) sizeModal.addEventListener("click", function (e) {
       if (e.target === sizeModal) closeSizePicker();
+    });
+    var descModal = el("desc-modal"), descClose = el("desc-modal-close");
+    if (descClose) descClose.addEventListener("click", closeDescModal);
+    if (descModal) descModal.addEventListener("click", function (e) {
+      if (e.target === descModal) closeDescModal();
     });
     if (confirmModal) confirmModal.addEventListener("click", function (e) {
       if (e.target === confirmModal) hideConfirm();
