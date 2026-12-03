@@ -1744,19 +1744,20 @@
     var f = state.flow;
     if (!f) return;
     if (f.kind === "pizza" && f.step === "toppings") {
-      if (f.coverage === "whole") {
-        /* Whole pizza: "Add to order" goes to the left/right half
-           extras next, then sauces — so a whole pizza can have
-           per-half extras as part of the main flow, and the finished
-           line reads "Whole: Ham. Left: Garlic, Green Onions.
-           Right: Olives, Onions." instead of repeating the whole
-           topping on both halves. */
+      if (f.coverage === "whole" && f.isBYO) {
+        /* Build Your Own only: "Add to order" goes to the left/right
+           half extras next, then sauces — so a whole BYO pizza can
+           have per-half extras as part of the main flow, and the
+           finished line reads "Whole: Ham. Left: Garlic, Green
+           Onions. Right: Olives, Onions." Specialty pizzas are
+           ordered as a whole pizza anyway, so they skip the
+           half-extras step and go straight to sauces. */
         f.wholeBase = true;
         f.coverage = "left";
         f.side = "left";
         f.halfStep = 1;
         renderFlow();
-      } else if (f.halfStep === 1) {
+      } else if (f.coverage !== "whole" && f.halfStep === 1) {
         f.side = otherSide(f.side);
         f.halfStep = 2;
         renderFlow();
