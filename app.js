@@ -1241,10 +1241,14 @@
 
   /* ---------------- modifier flows ----------------
      One question per window, big buttons, Back on every step.
-     Pizza: size (size picker) -> coverage (Whole / Left half /
-     Right half; specialty pizzas also offer "No extra toppings")
-     -> toppings for the first half -> toppings for the other half
-     (half-and-half only) -> sauces on the side ($0.52 each).
+     Pizza: size (size picker) -> coverage (Build Your Own only:
+     Whole / Left half / Right half) -> toppings for the first half
+     -> toppings for the other half (half-and-half only) -> sauces
+     on the side ($0.52 each). Specialty pizzas skip the coverage
+     step entirely — a specialty pizza is a whole pizza, so after
+     the size picker it goes straight to the whole-pizza toppings
+     screen ("Add extra toppings?"), where "Split into left / right
+     halves" still offers a half-and-half.
      Wings: flavor -> half flavors (only for 1/2 & 1/2) -> celery
      -> extras. Sandwich: cheese -> veggies -> meats. Pasta:
      sauce -> noodle -> add-ins. Soup: one add-ons window.
@@ -1254,8 +1258,12 @@
     var isBYO = pizzaName === BYO_NAME;
     state.flow = {
       kind: "pizza", pizzaName: pizzaName, sizeKey: sizeKey, isBYO: isBYO,
-      step: "coverage",
-      coverage: null,
+      /* Build Your Own starts at the coverage step (Whole / Left /
+         Right half). A specialty pizza is a whole pizza — it skips
+         the coverage step and starts on the whole-pizza toppings
+         screen, so it never shows a "Whole" option. */
+      step: isBYO ? "coverage" : "toppings",
+      coverage: isBYO ? null : "whole",
       side: null, halfStep: 1,
       wholeBase: false,
       picked: {}, pickedOrder: [],
@@ -1705,13 +1713,21 @@
         f.side = f.coverage;
         f.halfStep = 1;
         renderFlow();
-      } else if (f.step === "toppings" && f.wholeBase) {
-        /* Back from the first half-extras screen returns to the whole
-           toppings screen, where the whole-pizza base was picked. */
+      } else if (f.step === "toppings" && (f.wholeBase || (!f.isBYO && f.coverage !== "whole"))) {
+        /* Back to the whole toppings screen: from the first
+           half-extras screen (whole+extras mode), or from the first
+           half of a specialty pizza split into halves. */
         f.coverage = "whole";
         f.side = null;
         f.halfStep = 1;
         renderFlow();
+      } else if (f.step === "toppings" && !f.isBYO) {
+        /* Specialty pizza on the whole toppings screen: Back returns
+           to the size picker — a specialty pizza is a whole pizza,
+           so there is no coverage step to go back to. */
+        var name = f.pizzaName;
+        closeFlow();
+        openSizePicker(name);
       } else if (f.step === "toppings") {
         f.step = "coverage";
         renderFlow();
