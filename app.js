@@ -1350,11 +1350,15 @@
           footHTML = footBackHTML("Back") + footDoneHTML(doneLabel, false);
         } else if (f.isBYO) {
           s = "Pick your toppings";
-          html = toppingGridHTML(options, picks.picked);
+          html = toppingGridHTML(options, picks.picked) +
+            '<button type="button" class="flow-skip" data-action="split-halves">' +
+            "Split into left / right halves</button>";
           footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
         } else {
           s = "Add extra toppings? (optional)";
           html = toppingGridHTML(options, picks.picked) +
+            '<button type="button" class="flow-skip" data-action="split-halves">' +
+            "Split into left / right halves</button>" +
             '<button type="button" class="flow-skip" data-action="skip-toppings">' +
             "No extra toppings</button>";
           footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
@@ -1512,6 +1516,17 @@
       f.picked = {};
       f.pickedOrder = [];
       f.step = "sauces";
+      renderFlow();
+    } else if (action === "split-halves") {
+      /* Split a whole pizza into left/right halves without going back
+         to the coverage step. The whole-pizza toppings carry onto both
+         halves, so a whole ham pizza becomes Left: Ham; Right: Ham —
+         each half can then be changed on its own. */
+      f.coverage = "left";
+      f.side = "left";
+      f.halfStep = 1;
+      f.step = "toppings";
+      carryWholePicksToHalves(f);
       renderFlow();
     } else if (action === "flavor") {
       f.flavor = value;
