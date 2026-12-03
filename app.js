@@ -1952,14 +1952,6 @@
     state.pendingPizza = pizza;
     var title = el("size-modal-title");
     if (title) title.textContent = pizza.name;
-    /* Show what comes on the pizza right in the size picker, so
-       customers see it before they pick a size — same Square
-       description as the (i) popup and the laptop hover. */
-    var desc = el("size-modal-desc");
-    if (desc) {
-      desc.textContent = pizza.description || "";
-      desc.hidden = !pizza.description;
-    }
     var opts = el("size-options");
     if (opts) {
       opts.innerHTML = SIZE_ORDER.map(function (s) {
