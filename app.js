@@ -440,6 +440,59 @@
              mods: mods, category: "pizza" };
   }
 
+  /* Build a line for a pizza with a whole-pizza base plus optional
+     per-half extra toppings. The whole topping is stated once, then
+     each half's extras — so "Whole: Ham. Left: Garlic, Green Onions.
+     Right: Olives, Onions." instead of repeating the whole topping
+     on both halves. Whole toppings price at whole rates; half extras
+     price at half rates. With no half extras, the line is identical
+     to a plain whole pizza. */
+  function buildWholePlusExtrasLine(pizzaName, sizeKey, wholePicks, leftPicks, rightPicks, sauceQtys) {
+    var pizza = pizzaByName(pizzaName);
+    if (!pizza) return null;
+    var price = pizza.sizes[sizeKey];
+    if (price == null) return null;
+    var isBYO = pizzaName === BYO_NAME;
+    function sideMods(side, picks) {
+      var setKey = toppingSetKey(sizeKey, side);
+      return (picks || []).map(function (n) {
+        return { name: displayName(n), priceCents: modPrice(setKey, n) };
+      });
+    }
+    function namesOf(ms) {
+      return ms.map(function (m) { return m.name; }).join(", ");
+    }
+    var wholeSetKey = toppingSetKey(sizeKey, "whole");
+    var wholeMods = (wholePicks || []).map(function (n) {
+      return { name: displayName(n), priceCents: modPrice(wholeSetKey, n) };
+    });
+    var leftMods = sideMods("left", leftPicks);
+    var rightMods = sideMods("right", rightPicks);
+    var s = sauceMods(sauceQtys, "pizza_sauce_side");
+    var mods = wholeMods.concat(leftMods, rightMods, s.mods);
+    var priceCents = toCents(price);
+    for (var i = 0; i < mods.length; i++) priceCents += mods[i].priceCents;
+    var detail;
+    if (!leftMods.length && !rightMods.length) {
+      /* No half extras — same line as a plain whole pizza. */
+      if (isBYO) detail = namesOf(wholeMods);
+      else detail = wholeMods.length ? "+ " + namesOf(wholeMods) : "";
+    } else {
+      var parts = [];
+      if (isBYO) parts.push("Whole: " + (namesOf(wholeMods) || "cheese only"));
+      else if (wholeMods.length) parts.push("Whole: " + namesOf(wholeMods));
+      if (leftMods.length) parts.push("Left: " + namesOf(leftMods));
+      if (rightMods.length) parts.push("Right: " + namesOf(rightMods));
+      detail = parts.join(". ");
+    }
+    if (s.parts.length) {
+      detail = detail ? detail + " \u00b7 " + s.parts.join(", ") : s.parts.join(", ");
+    }
+    return { name: pizzaName, size: SIZE_LABELS[sizeKey] || sizeKey,
+             priceCents: priceCents, detail: detail,
+             mods: mods, category: "pizza" };
+  }
+
   /* Build a wings cart line from a finished modifier flow. */
   function buildWingLine(name, priceCents, flavor, halves, celery, flats, dryRub, sauceQtys) {
     var mods = [];
@@ -1196,6 +1249,7 @@
       step: "coverage",
       coverage: null,
       side: null, halfStep: 1,
+      wholeBase: false,
       picked: {}, pickedOrder: [],
       picksBySide: { left: { picked: {}, pickedOrder: [] },
                      right: { picked: {}, pickedOrder: [] } },
@@ -1334,16 +1388,31 @@
         var picks = flowPicks(f);
         var options = modOptions(toppingSetKey(f.sizeKey, f.side || f.coverage));
         if (f.coverage !== "whole") {
-          if (f.halfStep === 2) {
+          if (f.wholeBase) {
+            /* Per-half extras on top of the whole-pizza base: say so
+               plainly and show what the whole pizza already has, so
+               the builder knows these are additions, not the full
+               half. */
+            var wholeNames = f.pickedOrder.map(function (n) { return displayName(n); }).join(", ") || "cheese only";
+            var baseNote = " (whole pizza: " + wholeNames + ")";
+            if (f.halfStep === 2) s = "Right half \u2014 extra toppings" + baseNote;
+            else s = "Left half \u2014 extra toppings" + baseNote;
+          } else if (f.halfStep === 2) {
             s = "Now the " + f.side + " half \u2014 pick toppings";
           } else {
             s = "Pick toppings for the " + f.side + " half";
           }
           var split = splitHalfSet(options);
           html = '<h3 class="opt-section">Toppings</h3>' +
-            toppingGridHTML(split.toppings, picks.picked) +
-            '<h3 class="opt-section">Specialty half</h3>' +
-            toppingGridHTML(split.specialty, picks.picked);
+            toppingGridHTML(split.toppings, picks.picked);
+          if (!f.wholeBase) {
+            html += '<h3 class="opt-section">Specialty half</h3>' +
+              toppingGridHTML(split.specialty, picks.picked);
+          }
+          if (f.wholeBase) {
+            html += '<button type="button" class="flow-skip" data-action="skip-half">' +
+              "No extras on this half</button>";
+          }
           var doneLabel = (f.halfStep === 1)
             ? "Next: " + otherSide(f.side) + " half"
             : "Add to order";
@@ -1351,12 +1420,16 @@
         } else if (f.isBYO) {
           s = "Pick your toppings";
           html = toppingGridHTML(options, picks.picked) +
+            '<button type="button" class="flow-skip" data-action="half-extras">' +
+            "Add toppings to one half</button>" +
             '<button type="button" class="flow-skip" data-action="split-halves">' +
             "Split into left / right halves</button>";
           footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
         } else {
           s = "Add extra toppings? (optional)";
           html = toppingGridHTML(options, picks.picked) +
+            '<button type="button" class="flow-skip" data-action="half-extras">' +
+            "Add toppings to one half</button>" +
             '<button type="button" class="flow-skip" data-action="split-halves">' +
             "Split into left / right halves</button>" +
             '<button type="button" class="flow-skip" data-action="skip-toppings">' +
@@ -1493,6 +1566,12 @@
     if (action === "coverage") {
       f.coverage = value;
       f.step = "toppings";
+      /* A fresh coverage choice starts clean: drop any whole+extras
+         state, so re-picking Left/Right after adding half extras
+         doesn't carry a stale whole base into a half-and-half. */
+      f.wholeBase = false;
+      f.picksBySide = { left: { picked: {}, pickedOrder: [] },
+                        right: { picked: {}, pickedOrder: [] } };
       if (value === "left" || value === "right") {
         f.side = value;
         f.halfStep = 1;
@@ -1521,13 +1600,41 @@
       /* Split a whole pizza into left/right halves without going back
          to the coverage step. The whole-pizza toppings carry onto both
          halves, so a whole ham pizza becomes Left: Ham; Right: Ham —
-         each half can then be changed on its own. */
+         each half can then be changed on its own. Any half extras from
+         whole+extras mode are cleared so the split starts clean. */
+      f.wholeBase = false;
+      f.picksBySide = { left: { picked: {}, pickedOrder: [] },
+                        right: { picked: {}, pickedOrder: [] } };
       f.coverage = "left";
       f.side = "left";
       f.halfStep = 1;
       f.step = "toppings";
       carryWholePicksToHalves(f);
       renderFlow();
+    } else if (action === "half-extras") {
+      /* Add per-half extra toppings on top of the whole-pizza base.
+         The whole toppings stay as the base; the half screens now pick
+         extras for each side, and the finished line reads
+         "Whole: Ham. Left: Garlic, Green Onions. Right: Olives,
+         Onions." — the whole topping is stated once, not repeated
+         per half. */
+      f.wholeBase = true;
+      f.coverage = "left";
+      f.side = "left";
+      f.halfStep = 1;
+      f.step = "toppings";
+      renderFlow();
+    } else if (action === "skip-half") {
+      /* Skip extras for this half (whole+extras mode): left skips to
+         the right half, right skips to the sauces step. */
+      if (f.halfStep === 1) {
+        f.side = otherSide(f.side);
+        f.halfStep = 2;
+        renderFlow();
+      } else {
+        f.step = "sauces";
+        renderFlow();
+      }
     } else if (action === "flavor") {
       f.flavor = value;
       f.step = (value === HALF_HALF_FLAVOR) ? "halves" : "celery";
@@ -1604,6 +1711,13 @@
         f.side = f.coverage;
         f.halfStep = 1;
         renderFlow();
+      } else if (f.step === "toppings" && f.wholeBase) {
+        /* Back from the first half-extras screen returns to the whole
+           toppings screen, where the whole-pizza base was picked. */
+        f.coverage = "whole";
+        f.side = null;
+        f.halfStep = 1;
+        renderFlow();
       } else if (f.step === "toppings") {
         f.step = "coverage";
         renderFlow();
@@ -1662,7 +1776,10 @@
     if (!f) return;
     var sauceQtys = f.saucesOrder.map(function (n) { return [n, f.sauces[n]]; });
     var line;
-    if (f.coverage === "left" || f.coverage === "right") {
+    if (f.wholeBase) {
+      line = buildWholePlusExtrasLine(f.pizzaName, f.sizeKey, f.pickedOrder,
+        f.picksBySide.left.pickedOrder, f.picksBySide.right.pickedOrder, sauceQtys);
+    } else if (f.coverage === "left" || f.coverage === "right") {
       line = buildHalfHalfLine(f.pizzaName, f.sizeKey,
         f.picksBySide.left.pickedOrder, f.picksBySide.right.pickedOrder, sauceQtys);
     } else {
