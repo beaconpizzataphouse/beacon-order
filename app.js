@@ -286,6 +286,25 @@
 
   function otherSide(side) { return side === "left" ? "right" : "left"; }
 
+  /* When the customer picked toppings for the whole pizza and then
+     switches to a half (Left/Right half), carry those picks onto both
+     halves. Otherwise the whole-pizza picks vanish and the finished
+     pizza's description loses them — the whole pizza was ham, but the
+     ticket shows only what was re-picked per half. Only fills halves
+     that are still empty, so picks already made per half are never
+     wiped. */
+  function carryWholePicksToHalves(f) {
+    if (!f.pickedOrder || !f.pickedOrder.length) return;
+    ["left", "right"].forEach(function (side) {
+      var half = f.picksBySide[side];
+      if (!half || half.pickedOrder.length) return;
+      f.pickedOrder.forEach(function (n) {
+        half.picked[n] = true;
+        half.pickedOrder.push(n);
+      });
+    });
+  }
+
   function flowPicks(f) {
     if (f.kind === "pizza" && f.side) return f.picksBySide[f.side];
     return f;
@@ -1473,6 +1492,7 @@
       if (value === "left" || value === "right") {
         f.side = value;
         f.halfStep = 1;
+        carryWholePicksToHalves(f);
       } else {
         f.side = null;
       }
