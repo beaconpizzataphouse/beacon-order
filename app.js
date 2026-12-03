@@ -1420,16 +1420,12 @@
         } else if (f.isBYO) {
           s = "Pick your toppings";
           html = toppingGridHTML(options, picks.picked) +
-            '<button type="button" class="flow-skip" data-action="half-extras">' +
-            "Add toppings to one half</button>" +
             '<button type="button" class="flow-skip" data-action="split-halves">' +
             "Split into left / right halves</button>";
           footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
         } else {
           s = "Add extra toppings? (optional)";
           html = toppingGridHTML(options, picks.picked) +
-            '<button type="button" class="flow-skip" data-action="half-extras">' +
-            "Add toppings to one half</button>" +
             '<button type="button" class="flow-skip" data-action="split-halves">' +
             "Split into left / right halves</button>" +
             '<button type="button" class="flow-skip" data-action="skip-toppings">' +
@@ -1592,8 +1588,11 @@
       renderFlow();
     } else if (action === "skip-toppings") {
       f.coverage = "whole";
+      f.wholeBase = false;
       f.picked = {};
       f.pickedOrder = [];
+      f.picksBySide = { left: { picked: {}, pickedOrder: [] },
+                        right: { picked: {}, pickedOrder: [] } };
       f.step = "sauces";
       renderFlow();
     } else if (action === "split-halves") {
@@ -1610,19 +1609,6 @@
       f.halfStep = 1;
       f.step = "toppings";
       carryWholePicksToHalves(f);
-      renderFlow();
-    } else if (action === "half-extras") {
-      /* Add per-half extra toppings on top of the whole-pizza base.
-         The whole toppings stay as the base; the half screens now pick
-         extras for each side, and the finished line reads
-         "Whole: Ham. Left: Garlic, Green Onions. Right: Olives,
-         Onions." — the whole topping is stated once, not repeated
-         per half. */
-      f.wholeBase = true;
-      f.coverage = "left";
-      f.side = "left";
-      f.halfStep = 1;
-      f.step = "toppings";
       renderFlow();
     } else if (action === "skip-half") {
       /* Skip extras for this half (whole+extras mode): left skips to
@@ -1750,7 +1736,19 @@
     var f = state.flow;
     if (!f) return;
     if (f.kind === "pizza" && f.step === "toppings") {
-      if (f.coverage !== "whole" && f.halfStep === 1) {
+      if (f.coverage === "whole") {
+        /* Whole pizza: "Add to order" goes to the left/right half
+           extras next, then sauces — so a whole pizza can have
+           per-half extras as part of the main flow, and the finished
+           line reads "Whole: Ham. Left: Garlic, Green Onions.
+           Right: Olives, Onions." instead of repeating the whole
+           topping on both halves. */
+        f.wholeBase = true;
+        f.coverage = "left";
+        f.side = "left";
+        f.halfStep = 1;
+        renderFlow();
+      } else if (f.halfStep === 1) {
         f.side = otherSide(f.side);
         f.halfStep = 2;
         renderFlow();
