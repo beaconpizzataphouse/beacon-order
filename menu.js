@@ -6,6 +6,8 @@
    Do not hand-edit prices here; re-run build_data.py.
    Customer menu only: no alcohol, no dine-in-only items.
    Soup prices are the POS overrides ($10.99) + 3%.
+   Item descriptions are verbatim from the Square catalog
+   (DESCRIPTIONS in build_data.py, pulled Dec 3 2026).
 */
 window.BEACON_MENU = {
   "generatedFrom": "POS catalog (Square export Nov 21 2026) + 3%",
@@ -16,44 +18,44 @@ window.BEACON_MENU = {
       "label": "Pizzas",
       "kind": "pizzas",
       "items": [
-        { "name": "BBQ Chicken", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 21.58 } },
-        { "name": "Beacon Supreme", "sizes": { "12": 26.73, "16": 30.85, "18": 33.94, "gf": 25.70 } },
-        { "name": "Bernie", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 21.58 } },
-        { "name": "Buffalo Chicken", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 21.58 } },
-        { "name": "Build Your Own", "sizes": { "12": 17.46, "16": 21.58, "18": 24.67, "gf": 16.43 } },
-        { "name": "Chicken Bacon Ranch", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 23.64 } },
-        { "name": "Classic Pepperoni", "sizes": { "12": 19.52, "16": 23.64, "18": 26.73, "gf": 18.49 } },
-        { "name": "Hawaiian", "sizes": { "12": 21.58, "16": 25.70, "18": 28.79, "gf": 20.55 } },
-        { "name": "Jibe", "sizes": { "12": 22.61, "16": 26.73, "18": 30.85, "gf": 21.58 } },
-        { "name": "Mediterranean", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 22.61 } },
-        { "name": "Mexican", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 22.61 } },
-        { "name": "Spicy Luau", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 21.58 } },
-        { "name": "Tree Hugger", "sizes": { "12": 21.58, "16": 25.70, "18": 28.79, "gf": 20.55 } },
-        { "name": "Ultimate Cheese", "sizes": { "12": 17.46, "16": 21.58, "18": 24.67, "gf": 17.46 } }
+        { "name": "BBQ Chicken", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 21.58 }, "description": "Grilled Chicken, BBQ sauce and the Beacon Cheese Blend!" },
+        { "name": "Beacon Supreme", "sizes": { "12": 26.73, "16": 30.85, "18": 33.94, "gf": 25.70 }, "description": "Sliced Tomato, Mushroom, Bell Peppers, Black Olives, Onions, Ham, Italian Sausage, Bacon, Pepperoni, Beacon's Cheese Blend, and Beacon's House Pizza Sauce" },
+        { "name": "Bernie", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 21.58 }, "description": "White Sauce, Grilled Chicken, Bacon, Garlic, and Beacon's Cheese Blend" },
+        { "name": "Buffalo Chicken", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 21.58 }, "description": "Thin layer of blue cheese, Buffalo sauce, house cheese blend, and chicken." },
+        { "name": "Build Your Own", "sizes": { "12": 17.46, "16": 21.58, "18": 24.67, "gf": 16.43 }, "description": "Start with a choice of White Sauce or House Red Sauce, topped with Beacon's Cheese Blend and your choice of Toppings." },
+        { "name": "Chicken Bacon Ranch", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 23.64 }, "description": "Ranch Dressing, house cheese blend, chicken, and bacon." },
+        { "name": "Classic Pepperoni", "sizes": { "12": 19.52, "16": 23.64, "18": 26.73, "gf": 18.49 }, "description": "Pepperoni, Beacon's Cheese Blend and Beacon's House Red Pizza Sauce." },
+        { "name": "Hawaiian", "sizes": { "12": 21.58, "16": 25.70, "18": 28.79, "gf": 20.55 }, "description": "Ham, Pineapple, Beacon's Cheese Blend, and Beacon's House Pizza Sauce" },
+        { "name": "Jibe", "sizes": { "12": 22.61, "16": 26.73, "18": 30.85, "gf": 21.58 }, "description": "Ham, Italian Sausage, Bacon, Pepperoni, Beacon's Cheese Blend, and Beacon's House Pizza Sauce" },
+        { "name": "Mediterranean", "sizes": { "12": 23.64, "16": 27.76, "18": 30.85, "gf": 22.61 }, "description": "White Sauce with Garlic, Onions, Mushrooms, Artichoke Hearts, Tomatoes, Feta, and Beacon's Cheese Blend" },
+        { "name": "Mexican", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 22.61 }, "description": "Mexican cheese blend, House Mexican sauce, ground beef, black beans, green chillies, stewed tomatoes, and olives. Topped with sour cream and chives!" },
+        { "name": "Spicy Luau", "sizes": { "12": 22.61, "16": 26.73, "18": 29.82, "gf": 21.58 }, "description": "Ham, Pineapple, Jalapeño, Beacon's Cheese Blend, and Beacon's House Pizza Sauce" },
+        { "name": "Tree Hugger", "sizes": { "12": 21.58, "16": 25.70, "18": 28.79, "gf": 20.55 }, "description": "Sliced Tomato, Baby Spinach, Mushrooms, Bell Peppers, Broccoli, Black Olives, Onions, Beacon's Cheese Blend, and Beacon's House Pizza Sauce" },
+        { "name": "Ultimate Cheese", "sizes": { "12": 17.46, "16": 21.58, "18": 24.67, "gf": 17.46 }, "description": "Beacon's Cheese Blend and Beacon's House Pizza Sauce" }
       ]
     },
     {
       "id": "wings",
       "label": "Wings",
       "items": [
-        { "name": "Bone-in Wings", "price": 19.56 },
-        { "name": "Boneless Wings — 10 pc", "price": 14.41 },
-        { "name": "Boneless Wings — 15 pc", "price": 19.56 },
-        { "name": "Boneless Wings — 5 pc", "price": 8.23 }
+        { "name": "Bone-in Wings", "price": 19.56, "description": "Oven baked and gluten free. Enjoy them plain or choose a sauce!" },
+        { "name": "Boneless Wings — 10 pc", "price": 14.41, "description": "Boneless wings with a side of ranch" },
+        { "name": "Boneless Wings — 15 pc", "price": 19.56, "description": "Boneless wings with a side of ranch" },
+        { "name": "Boneless Wings — 5 pc", "price": 8.23, "description": "Boneless wings with a side of ranch" }
       ]
     },
     {
       "id": "sandwiches",
       "label": "Sandwiches",
       "items": [
-        { "name": "Beacon Club", "price": 14.41 },
-        { "name": "Beacon Prime Dip", "price": 17.50 },
-        { "name": "BLT", "price": 12.35 },
-        { "name": "Build Your Own Sandwich", "price": 11.32 },
-        { "name": "Grilled Chicken Breast", "price": 14.41 },
-        { "name": "Hawaiian Sandwich", "price": 15.44 },
-        { "name": "Italian Sub", "price": 14.41 },
-        { "name": "Meatball Sub", "price": 15.44 },
+        { "name": "Beacon Club", "price": 14.41, "description": "Honey ham, smoked turkey breast, bacon, munster cheese, mayo, deli mustard, lettuce, tomato and onion with a dill pickle spear served on the side." },
+        { "name": "Beacon Prime Dip", "price": 17.50, "description": "Thinly sliced prime rib on a toasted hoagie with melted cheddar and provolone. Comes with a side of au jus." },
+        { "name": "BLT", "price": 12.35, "description": "Bacon, lettuce, tomato, mayo, deli mustard with a dill pickle spear served on the side." },
+        { "name": "Build Your Own Sandwich", "price": 11.32, "description": "Starting ingredients: one meat, two veggies, and a condiment." },
+        { "name": "Grilled Chicken Breast", "price": 14.41, "description": "Sliced chicken breast plus your favorite cheese, lettuce, tomato, and onion with a dill pickle spear served on the side." },
+        { "name": "Hawaiian Sandwich", "price": 15.44, "description": "Ham, grilled chicken, cream cheese, pineapple, lettuce, tomatoes, onions and your choice of cheese." },
+        { "name": "Italian Sub", "price": 14.41, "description": "Salami, pepperoni, honey ham, provolone, Italian dressing and seasonings, mayo, deli mustard, lettuce, tomato, and onion with a dill pickle spear served on the side." },
+        { "name": "Meatball Sub", "price": 15.44, "description": "Melted provolone and mozzarella over Italian meatballs with Beacon's marinara sauce." },
         { "name": "PB&J", "price": 5.14 }
       ]
     },
@@ -61,15 +63,15 @@ window.BEACON_MENU = {
       "id": "pasta",
       "label": "Pasta",
       "items": [
-        { "name": "Bernie Pasta", "price": 19.56 },
-        { "name": "Build Your Own Pasta", "price": 13.38 },
-        { "name": "Spaghetti", "price": 15.44 },
-        { "name": "Spaghetti & Italian Sausage", "price": 17.50 },
-        { "name": "Spaghetti & Italian Sausage & Mushroom", "price": 18.01 },
-        { "name": "Spaghetti & Meatball & Mushrooms", "price": 18.01 },
-        { "name": "Spaghetti & Meatballs", "price": 17.50 },
-        { "name": "Spaghetti Alfredo", "price": 16.47 },
-        { "name": "Spaghetti Alfredo Chicken Broccoli", "price": 19.56 }
+        { "name": "Bernie Pasta", "price": 19.56, "description": "Our house Alfredo sauce tossed with your choice of noodles, chicken, bacon and garlic." },
+        { "name": "Build Your Own Pasta", "price": 13.38, "description": "Choose between our house red sauce, Alfredo sauce, or blend together for a pink sauce! Choose any and as many toppings as you desire. Then choose what kind of noodles you would like to be tossed together!" },
+        { "name": "Spaghetti", "price": 15.44, "description": "Our spaghetti sauce tossed with your choice of noodles." },
+        { "name": "Spaghetti & Italian Sausage", "price": 17.50, "description": "Our spaghetti sauce tossed with your choice of noodles and Italian sausage." },
+        { "name": "Spaghetti & Italian Sausage & Mushroom", "price": 18.01, "description": "Our spaghetti sauce tossed with your choice of noodles, Italian sausage and mushrooms." },
+        { "name": "Spaghetti & Meatball & Mushrooms", "price": 18.01, "description": "Our spaghetti sauce tossed with your choice of noodles, mushrooms and 2 large meatballs." },
+        { "name": "Spaghetti & Meatballs", "price": 17.50, "description": "Our spaghetti sauce tossed with your choice of noodles and 2 large meatballs." },
+        { "name": "Spaghetti Alfredo", "price": 16.47, "description": "Our house Alfredo sauce tossed with your choice of noodles." },
+        { "name": "Spaghetti Alfredo Chicken Broccoli", "price": 19.56, "description": "Our house Alfredo sauce tossed with your choice of noodles, chicken and broccoli." }
       ]
     },
     {
@@ -86,13 +88,13 @@ window.BEACON_MENU = {
         { "name": "Chips", "price": 1.53 },
         { "name": "Corn Tortilla", "price": 3.09 },
         { "name": "Flour Tortilla", "price": 3.09 },
-        { "name": "Garlic Cheesy Bread", "price": 13.38 },
+        { "name": "Garlic Cheesy Bread", "price": 13.38, "description": "Fresh grated parmesan and fresh garlic on our homemade dough then cut into delightful cheesy sticks." },
         { "name": "Hot Honey", "price": 4.12 },
         { "name": "Large side of fruit or veggies", "price": 2.58 },
         { "name": "Large side of meat", "price": 4.12 },
         { "name": "Marinara", "price": 0.26 },
         { "name": "Parmesan Garlic Bites", "price": 8.23 },
-        { "name": "Potato Skins", "price": 13.38 },
+        { "name": "Potato Skins", "price": 13.38, "description": "Twice baked potato skins loaded with bacon, cheese and green onions!" },
         { "name": "Prime Rib Dinner Special", "price": 30.85 },
         { "name": "Ranch", "price": 0.52 },
         { "name": "Small side of fruit or veggie", "price": 1.29 },

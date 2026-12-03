@@ -994,15 +994,17 @@
   }
 
   function itemButtonHTML(item, categoryId) {
+    var title = item.description ? ' title="' + esc(item.description) + '"' : "";
     return '<button type="button" class="item-btn" data-name="' + esc(item.name) +
-      '" data-price="' + item.price + '" data-cat="' + categoryId + '">' +
+      '" data-price="' + item.price + '" data-cat="' + categoryId + '"' + title + '>' +
       '<span class="item-name">' + esc(item.name) + "</span>" +
       '<span class="item-price">' + fmt(toCents(item.price)) + "</span></button>";
   }
 
   function pizzaButtonHTML(pizza) {
     var low = Math.min(pizza.sizes["12"], pizza.sizes["16"], pizza.sizes["18"], pizza.sizes["gf"]);
-    return '<button type="button" class="item-btn pizza" data-pizza="' + esc(pizza.name) + '">' +
+    var title = pizza.description ? ' title="' + esc(pizza.description) + '"' : "";
+    return '<button type="button" class="item-btn pizza" data-pizza="' + esc(pizza.name) + '"' + title + '>' +
       '<span class="item-name">' + esc(pizza.name) + "</span>" +
       '<span class="item-price">from ' + fmt(toCents(low)) + "</span></button>";
   }
