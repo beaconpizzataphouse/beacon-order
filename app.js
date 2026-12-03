@@ -96,7 +96,7 @@
     tab: "pizzas",
     search: "",
     view: "order",          // "order" | "orders"
-    cart: [],               // { key, name, size, priceCents, qty, notes, category, detail, mods }
+    cart: [],               // { id, key, name, size, priceCents, qty, notes, category, detail, mods }
     pendingPizza: null,     // pizza awaiting a size choice
     flow: null,             // active modifier flow
     lastOrder: null,
@@ -320,12 +320,20 @@
     return name + KEY_SEP + (size || "") + KEY_SEP + (detail || "") + KEY_SEP + (notes || "");
   }
 
+  /* Cart lines get a stable numeric id at creation. The line key
+     (name+size+detail+notes) changes when the note is edited, so it
+     can't identify the line: the notes input used the key, and after
+     the first keystroke the key changed, so later keystrokes couldn't
+     find the line and only the first letter was saved. The id never
+     changes, so qty, remove, and notes always find their line. */
+  var nextLineId = 1;
+
   function addToCart(name, size, priceCents, category, detail, mods) {
     var key = lineKey(name, size, detail || "", "");
     for (var i = 0; i < state.cart.length; i++) {
       if (state.cart[i].key === key) { state.cart[i].qty += 1; return state.cart[i]; }
     }
-    var line = { key: key, name: name, size: size || "", priceCents: priceCents,
+    var line = { id: nextLineId++, key: key, name: name, size: size || "", priceCents: priceCents,
                  qty: 1, notes: "", category: category || "",
                  detail: detail || "", mods: mods || [] };
     state.cart.push(line);
@@ -580,28 +588,28 @@
              detail: detail, mods: mods, category: "soups" };
   }
 
-  function findLine(key) {
+  function findLine(id) {
     for (var i = 0; i < state.cart.length; i++) {
-      if (state.cart[i].key === key) return state.cart[i];
+      if (state.cart[i].id === id) return state.cart[i];
     }
     return null;
   }
 
-  function changeQty(key, delta) {
-    var line = findLine(key);
+  function changeQty(id, delta) {
+    var line = findLine(id);
     if (!line) return;
     line.qty += delta;
-    if (line.qty <= 0) removeLine(key);
+    if (line.qty <= 0) removeLine(id);
   }
 
-  function removeLine(key) {
+  function removeLine(id) {
     for (var i = 0; i < state.cart.length; i++) {
-      if (state.cart[i].key === key) { state.cart.splice(i, 1); return; }
+      if (state.cart[i].id === id) { state.cart.splice(i, 1); return; }
     }
   }
 
-  function setLineNotes(key, notes) {
-    var line = findLine(key);
+  function setLineNotes(id, notes) {
+    var line = findLine(id);
     if (!line) return;
     line.notes = notes;
     line.key = lineKey(line.name, line.size, line.detail, notes);
@@ -1163,13 +1171,13 @@
         '<span class="line-total">' + fmt(l.priceCents * l.qty) + "</span></div>" +
         detailPart +
         '<div class="line-controls">' +
-        '<button type="button" class="qty-btn" data-qty="-1" data-key="' + esc(l.key) + '">&minus;</button>' +
+        '<button type="button" class="qty-btn" data-qty="-1" data-key="' + l.id + '">&minus;</button>' +
         '<span class="qty">' + l.qty + "</span>" +
-        '<button type="button" class="qty-btn" data-qty="1" data-key="' + esc(l.key) + '">+</button>' +
-        '<button type="button" class="line-remove" data-remove="' + esc(l.key) + '">Remove</button>' +
+        '<button type="button" class="qty-btn" data-qty="1" data-key="' + l.id + '">+</button>' +
+        '<button type="button" class="line-remove" data-remove="' + l.id + '">Remove</button>' +
         "</div>" +
         '<input class="line-notes" type="text" placeholder="Notes, e.g. extra cheese, no onions" ' +
-        'value="' + esc(l.notes) + '" data-notes="' + esc(l.key) + '" maxlength="80">' +
+        'value="' + esc(l.notes) + '" data-notes="' + l.id + '" maxlength="80">' +
         "</div>";
     }).join("");
   }
@@ -2069,18 +2077,18 @@
   function onCartClick(e) {
     var qtyBtn = closestBtn(e.target, "data-qty");
     if (qtyBtn) {
-      changeQty(qtyBtn.getAttribute("data-key"), parseInt(qtyBtn.getAttribute("data-qty"), 10));
+      changeQty(parseInt(qtyBtn.getAttribute("data-key"), 10), parseInt(qtyBtn.getAttribute("data-qty"), 10));
       renderCart();
       return;
     }
     var rmBtn = closestBtn(e.target, "data-remove");
-    if (rmBtn) { removeLine(rmBtn.getAttribute("data-remove")); renderCart(); }
+    if (rmBtn) { removeLine(parseInt(rmBtn.getAttribute("data-remove"), 10)); renderCart(); }
   }
 
   function onCartInput(e) {
     var input = e.target;
     if (input && input.getAttribute && input.getAttribute("data-notes") !== null) {
-      setLineNotes(input.getAttribute("data-notes"), input.value);
+      setLineNotes(parseInt(input.getAttribute("data-notes"), 10), input.value);
     }
   }
 
