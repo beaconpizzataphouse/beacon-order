@@ -394,10 +394,13 @@
         var side = coverage === "left" ? "Left" : "Right";
         detail = side + ": " + (names || "cheese only");
       } else {
-        detail = names; /* plain cheese BYO has no detail */
+        /* Whole pizza: label it "Whole:" so the kitchen sees the
+           whole pizza got these toppings. Plain cheese BYO has
+           no detail. */
+        detail = names ? "Whole: " + names : "";
       }
     } else {
-      detail = names ? "+ " + names : "";
+      detail = names ? "Whole: " + names : "";
     }
     if (s.parts.length) {
       detail = detail ? detail + " \u00b7 " + s.parts.join(", ") : s.parts.join(", ");
@@ -482,9 +485,9 @@
     for (var i = 0; i < mods.length; i++) priceCents += mods[i].priceCents;
     var detail;
     if (!leftMods.length && !rightMods.length) {
-      /* No half extras — same line as a plain whole pizza. */
-      if (isBYO) detail = namesOf(wholeMods);
-      else detail = wholeMods.length ? "+ " + namesOf(wholeMods) : "";
+      /* No half extras — same line as a plain whole pizza: the
+         whole pizza got these toppings. */
+      detail = wholeMods.length ? "Whole: " + namesOf(wholeMods) : "";
     } else {
       var parts = [];
       if (isBYO) parts.push("Whole: " + (namesOf(wholeMods) || "cheese only"));
@@ -2260,6 +2263,7 @@
     modPrice: modPrice, toppingSetKey: toppingSetKey, splitHalfSet: splitHalfSet,
     SOUP_EXTRAS: SOUP_EXTRAS, soupExtraPrice: soupExtraPrice,
     buildPizzaLine: buildPizzaLine, buildHalfHalfLine: buildHalfHalfLine,
+    buildWholePlusExtrasLine: buildWholePlusExtrasLine,
     buildWingLine: buildWingLine,
     buildSandwichLine: buildSandwichLine, buildPastaLine: buildPastaLine,
     buildSoupLine: buildSoupLine,
