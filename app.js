@@ -530,8 +530,11 @@
              detail: parts.join(" \u00b7 "), mods: mods, category: "wings" };
   }
 
-  /* Build a sandwich cart line from a finished modifier flow. */
-  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames) {
+  /* Build a sandwich cart line from a finished modifier flow.
+     Condiments are free ($0 in the condiments set) — they add no cost,
+     but they do show in the detail string and mods so the kitchen
+     sees them instead of the crew typing them into Notes. */
+  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames) {
     var mods = [];
     function addMods(setKey, names) {
       (names || []).forEach(function (n) {
@@ -541,6 +544,7 @@
     addMods("cheese", cheeseNames);
     addMods("veggie_addons", veggieNames);
     addMods("meats", meatNames);
+    addMods("condiments", condimentNames);
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
     var detail = mods.length
@@ -1298,7 +1302,8 @@
       step: "cheese",
       cheese: {}, cheeseOrder: [],
       veggies: {}, veggiesOrder: [],
-      meats: {}, meatsOrder: []
+      meats: {}, meatsOrder: [],
+      condiments: {}, condimentsOrder: []
     };
     renderFlow();
     var modal = el("flow-modal");
@@ -1507,10 +1512,16 @@
           return optBtnHTML("veggie", o.name, o.display, o.priceCents, !!f.veggies[o.name]);
         }).join("") + "</div>";
         footHTML = footBackHTML("Back") + footDoneHTML("Next", false);
-      } else {
+      } else if (f.step === "meats") {
         s = "Add meats? (optional)";
         html = '<div class="flow-grid">' + modOptions("meats").map(function (o) {
           return optBtnHTML("meat", o.name, o.display, o.priceCents, !!f.meats[o.name]);
+        }).join("") + "</div>";
+        footHTML = footBackHTML("Back") + footDoneHTML("Next", false);
+      } else {
+        s = "Add condiments? (optional)";
+        html = '<div class="flow-grid">' + modOptions("condiments").map(function (o) {
+          return optBtnHTML("condiment", o.name, o.display, o.priceCents, !!f.condiments[o.name]);
         }).join("") + "</div>";
         footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
       }
@@ -1684,6 +1695,9 @@
     } else if (action === "meat") {
       togglePick(f.meats, f.meatsOrder, value);
       renderFlow();
+    } else if (action === "condiment") {
+      togglePick(f.condiments, f.condimentsOrder, value);
+      renderFlow();
     } else if (action === "sauce-pasta") {
       f.sauce = value;
       f.step = "noodle";
@@ -1749,7 +1763,8 @@
     } else if (f.kind === "sandwich") {
       if (f.step === "cheese") closeFlow();
       else if (f.step === "veggies") { f.step = "cheese"; renderFlow(); }
-      else { f.step = "veggies"; renderFlow(); }
+      else if (f.step === "meats") { f.step = "veggies"; renderFlow(); }
+      else { f.step = "meats"; renderFlow(); }
     } else if (f.kind === "pasta") {
       if (f.step === "sauce") closeFlow();
       else if (f.step === "noodle") { f.step = "sauce"; renderFlow(); }
@@ -1792,7 +1807,8 @@
     } else if (f.kind === "wings" && f.step === "extras") finishWingFlow();
     else if (f.kind === "sandwich" && f.step === "cheese") { f.step = "veggies"; renderFlow(); }
     else if (f.kind === "sandwich" && f.step === "veggies") { f.step = "meats"; renderFlow(); }
-    else if (f.kind === "sandwich" && f.step === "meats") finishSandwichFlow();
+    else if (f.kind === "sandwich" && f.step === "meats") { f.step = "condiments"; renderFlow(); }
+    else if (f.kind === "sandwich" && f.step === "condiments") finishSandwichFlow();
     else if (f.kind === "pasta" && f.step === "addins") finishPastaFlow();
     else if (f.kind === "soup" && f.step === "addons") finishSoupFlow();
   }
@@ -1833,7 +1849,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildSandwichLine(f.name, f.priceCents,
-      f.cheeseOrder, f.veggiesOrder, f.meatsOrder);
+      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder);
     if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
     closeFlow();
     renderCart();
