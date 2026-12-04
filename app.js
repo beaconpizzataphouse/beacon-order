@@ -97,6 +97,15 @@
     "Clam Chowder": { name: "Oyster Crackers", display: "Oyster Crackers", priceCents: 0 }
   };
 
+  /* Bread choices for the Meatball Sub only (Vince, Dec 4 2026):
+     "No Bread" is a $0 option — same price either way, no discount.
+     Like SOUP_EXTRAS, this is OURS, not from Square — do NOT add it
+     to any shared modifier set or to modifiers.js. */
+  var SANDWICH_BREAD = [
+    { name: "With Bread", display: "With Bread", priceCents: 0 },
+    { name: "No Bread", display: "No Bread", priceCents: 0 }
+  ];
+
   function soupSideFor(soupName) {
     return SOUP_SIDES[soupName] || null;
   }
@@ -561,8 +570,12 @@
      Condiments are free ($0 in the condiments set) — they add no cost,
      but they do show in the detail string and mods so the kitchen
      sees them instead of the crew typing them into Notes. */
-  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames) {
+  function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames, bread) {
     var mods = [];
+    /* "No Bread" (Meatball Sub only, Vince Dec 4 2026) is a $0 mod
+       listed first so the kitchen sees it up front — "With Bread"
+       and a skipped bread step add nothing. */
+    if (bread === "No Bread") mods.push({ name: "No Bread", priceCents: 0 });
     function addMods(setKey, names) {
       (names || []).forEach(function (n) {
         mods.push({ name: displayName(n), priceCents: modPrice(setKey, n) });
@@ -1332,7 +1345,11 @@
   function startSandwichFlow(name, priceCents) {
     state.flow = {
       kind: "sandwich", name: name, priceCents: priceCents,
-      step: "cheese",
+      /* Meatball Sub only (Vince, Dec 4 2026): a bread step first —
+         "With Bread" or "No Bread" ($0 either way). Every other
+         sandwich starts at cheese exactly as before. */
+      step: name === "Meatball Sub" ? "bread" : "cheese",
+      bread: null,
       cheese: {}, cheeseOrder: [],
       veggies: {}, veggiesOrder: [],
       meats: {}, meatsOrder: [],
@@ -1531,7 +1548,14 @@
       }
     } else if (f.kind === "sandwich") {
       t = f.name;
-      if (f.step === "cheese") {
+      if (f.step === "bread") {
+        s = "Bread?";
+        html = '<div class="flow-grid">' + SANDWICH_BREAD.map(function (o) {
+          return optBtnHTML("bread", o.name, o.display, o.priceCents, f.bread === o.name);
+        }).join("") + "</div>";
+        footHTML = footBackHTML("Back") +
+          '<button type="button" class="place-btn flow-done" data-action="skip">Skip</button>';
+      } else if (f.step === "cheese") {
         s = "Add or change cheese? (optional)";
         html = '<div class="flow-grid">' + modOptions("cheese").map(function (o) {
           return optBtnHTML("cheese", o.name, o.display, o.priceCents, !!f.cheese[o.name]);
@@ -1749,6 +1773,13 @@
         togglePick(f.condiments, f.condimentsOrder, value);
       }
       renderFlow();
+    } else if (action === "bread") {
+      /* Single pick (like the pasta noodle): choosing advances to
+         cheese. "No Bread" is $0 and shows in the detail; "With
+         Bread" adds nothing. */
+      f.bread = value;
+      f.step = "cheese";
+      renderFlow();
     } else if (action === "sauce-pasta") {
       f.sauce = value;
       f.step = "noodle";
@@ -1763,6 +1794,7 @@
     } else if (action === "skip") {
       if (f.kind === "pasta" && f.step === "sauce") { f.step = "noodle"; renderFlow(); }
       else if (f.kind === "pasta" && f.step === "noodle") { f.step = "addins"; renderFlow(); }
+      else if (f.kind === "sandwich" && f.step === "bread") { f.step = "cheese"; renderFlow(); }
     } else if (action === "skip-all") {
       if (f.kind === "sandwich") finishSandwichFlow();
       else if (f.kind === "pasta") finishPastaFlow();
@@ -1812,7 +1844,11 @@
         renderFlow();
       } else { f.step = "celery"; renderFlow(); }
     } else if (f.kind === "sandwich") {
-      if (f.step === "cheese") closeFlow();
+      if (f.step === "bread") closeFlow();
+      else if (f.step === "cheese") {
+        if (f.name === "Meatball Sub") { f.step = "bread"; renderFlow(); }
+        else closeFlow();
+      }
       else if (f.step === "veggies") { f.step = "cheese"; renderFlow(); }
       else if (f.step === "meats") { f.step = "veggies"; renderFlow(); }
       else { f.step = "meats"; renderFlow(); }
@@ -1900,7 +1936,7 @@
     var f = state.flow;
     if (!f) return;
     var line = buildSandwichLine(f.name, f.priceCents,
-      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder);
+      f.cheeseOrder, f.veggiesOrder, f.meatsOrder, f.condimentsOrder, f.bread);
     if (line) addToCart(line.name, line.size, line.priceCents, line.category, line.detail, line.mods);
     closeFlow();
     renderCart();
@@ -2329,6 +2365,7 @@
     displayName: displayName, modSet: modSet, modOptions: modOptions,
     modPrice: modPrice, toppingSetKey: toppingSetKey, splitHalfSet: splitHalfSet,
     SOUP_EXTRAS: SOUP_EXTRAS, SOUP_SIDES: SOUP_SIDES,
+    SANDWICH_BREAD: SANDWICH_BREAD,
     soupSideFor: soupSideFor, soupExtraPrice: soupExtraPrice,
     buildPizzaLine: buildPizzaLine, buildHalfHalfLine: buildHalfHalfLine,
     buildWholePlusExtrasLine: buildWholePlusExtrasLine,
