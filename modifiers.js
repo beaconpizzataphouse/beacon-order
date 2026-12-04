@@ -39,6 +39,7 @@ window.BEACON_MODIFIERS = {
       [ "Mustard", 0.00 ],
       [ "Ketchup", 0.00 ],
       [ "Spicy Mustard", 0.00 ],
+      [ "Italian Dressing", 0.00 ],
       [ "Dry", 0.00 ]
     ],
     "extra_toppings": [
