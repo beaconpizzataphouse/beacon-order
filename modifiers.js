@@ -292,7 +292,8 @@ window.BEACON_MODIFIERS = {
     "pasta_noodle": [
       [ "Angel Hair", 0.00 ],
       [ "Spaghetti", 0.00 ],
-      [ "Gluten Free", 0.00 ]
+      [ "Gluten Free", 0.00 ],
+      [ "No Pasta", 0.00 ]
     ],
     "pasta_sauce": [
       [ "Red Sauce", 0.00 ],
