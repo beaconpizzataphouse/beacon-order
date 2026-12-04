@@ -38,7 +38,8 @@ window.BEACON_MODIFIERS = {
       [ "Mayo", 0.00 ],
       [ "Mustard", 0.00 ],
       [ "Ketchup", 0.00 ],
-      [ "Spicy Mustard", 0.00 ]
+      [ "Spicy Mustard", 0.00 ],
+      [ "Dry", 0.00 ]
     ],
     "extra_toppings": [
       [ "Artichoke", 0.62 ],
