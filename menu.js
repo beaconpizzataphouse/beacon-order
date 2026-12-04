@@ -85,20 +85,9 @@ window.BEACON_MENU = {
       "id": "apps",
       "label": "Apps & Sides",
       "items": [
-        { "name": "Chips", "price": 1.53 },
-        { "name": "Corn Tortilla", "price": 3.09 },
-        { "name": "Flour Tortilla", "price": 3.09 },
         { "name": "Garlic Cheesy Bread", "price": 13.38, "description": "Fresh grated parmesan and fresh garlic on our homemade dough then cut into delightful cheesy sticks." },
-        { "name": "Hot Honey", "price": 4.12 },
-        { "name": "Large side of fruit or veggies", "price": 2.58 },
-        { "name": "Large side of meat", "price": 4.12 },
-        { "name": "Marinara", "price": 0.26 },
         { "name": "Parmesan Garlic Bites", "price": 8.23 },
-        { "name": "Potato Skins", "price": 13.38, "description": "Twice baked potato skins loaded with bacon, cheese and green onions!" },
-        { "name": "Prime Rib Dinner Special", "price": 30.85 },
-        { "name": "Ranch", "price": 0.52 },
-        { "name": "Small side of fruit or veggie", "price": 1.29 },
-        { "name": "Small side of meat", "price": 2.06 }
+        { "name": "Potato Skins", "price": 13.38, "description": "Twice baked potato skins loaded with bacon, cheese and green onions!" }
       ]
     },
     {
