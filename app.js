@@ -87,6 +87,20 @@
     { name: "Sour Cream", display: "Sour Cream", priceCents: 52 }
   ];
 
+  /* Soup-specific FREE sides — OURS, not from Square. Vince (Dec 4 2026):
+     Cornbread is offered ONLY on Smoked Brisket Chili, Oyster Crackers
+     ONLY on Clam Chowder. Both are $0 (free). They are soup-only, like
+     SOUP_EXTRAS — do NOT add them to any shared modifier set or to
+     modifiers.js. Keyed by the soup's exact menu name. */
+  var SOUP_SIDES = {
+    "Smoked Brisket Chili": { name: "Cornbread", display: "Cornbread", priceCents: 0 },
+    "Clam Chowder": { name: "Oyster Crackers", display: "Oyster Crackers", priceCents: 0 }
+  };
+
+  function soupSideFor(soupName) {
+    return SOUP_SIDES[soupName] || null;
+  }
+
   /* ---------- winter hours (pickup scheduling) ----------
      Closed Monday + Wednesday. Open Tue/Thu/Fri/Sat 12:00-9:00 PM,
      Sunday 12:00-8:00 PM. Keyed by JS day-of-week (0 = Sunday). */
@@ -275,6 +289,9 @@
   function soupExtraPrice(name) {
     for (var i = 0; i < SOUP_EXTRAS.length; i++) {
       if (SOUP_EXTRAS[i].name === name) return SOUP_EXTRAS[i].priceCents;
+    }
+    for (var k in SOUP_SIDES) {
+      if (SOUP_SIDES[k].name === name) return SOUP_SIDES[k].priceCents;
     }
     return 0;
   }
@@ -1569,8 +1586,18 @@
     } else if (f.kind === "soup") {
       t = f.name;
       s = "Add to your soup? (optional)";
+      var soupSide = soupSideFor(f.name);
+      var soupOptions;
+      if (f.name === "Clam Chowder") {
+        // Vince (Dec 4 2026): chowder gets ONLY Oyster Crackers — no
+        // Onions, Cheddar, Mozzarella/Provolone, or Sour Cream.
+        soupOptions = soupSide ? [soupSide] : [];
+      } else {
+        soupOptions = SOUP_EXTRAS.slice();
+        if (soupSide) soupOptions.push(soupSide);
+      }
       html = '<div class="flow-grid">' +
-        SOUP_EXTRAS.map(function (o) {
+        soupOptions.map(function (o) {
           return optBtnHTML("extra", o.name, o.display, o.priceCents, !!f.extras[o.name]);
         }).join("") + "</div>" +
         '<button type="button" class="flow-skip" data-action="skip-all">' +
@@ -2301,7 +2328,8 @@
     categoryById: categoryById, pizzaByName: pizzaByName,
     displayName: displayName, modSet: modSet, modOptions: modOptions,
     modPrice: modPrice, toppingSetKey: toppingSetKey, splitHalfSet: splitHalfSet,
-    SOUP_EXTRAS: SOUP_EXTRAS, soupExtraPrice: soupExtraPrice,
+    SOUP_EXTRAS: SOUP_EXTRAS, SOUP_SIDES: SOUP_SIDES,
+    soupSideFor: soupSideFor, soupExtraPrice: soupExtraPrice,
     buildPizzaLine: buildPizzaLine, buildHalfHalfLine: buildHalfHalfLine,
     buildWholePlusExtrasLine: buildWholePlusExtrasLine,
     buildWingLine: buildWingLine,
