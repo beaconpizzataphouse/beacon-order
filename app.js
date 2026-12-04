@@ -547,8 +547,14 @@
     addMods("condiments", condimentNames);
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
+    /* The "Dry" mod reads "sandwich is dry" on the ticket (Vince,
+       Dec 3 2026) — the button still says "Dry" and the stored mod
+       is still {name: "Dry", priceCents: 0}; only the detail wording
+       changes, so the kitchen sees the sentence, not a bare label. */
     var detail = mods.length
-      ? "+ " + mods.map(function (m) { return m.name; }).join(", ") : "";
+      ? "+ " + mods.map(function (m) {
+          return m.name === "Dry" ? "sandwich is dry" : m.name;
+        }).join(", ") : "";
     return { name: name, size: "", priceCents: total,
              detail: detail, mods: mods, category: "sandwiches" };
   }
@@ -1696,7 +1702,23 @@
       togglePick(f.meats, f.meatsOrder, value);
       renderFlow();
     } else if (action === "condiment") {
-      togglePick(f.condiments, f.condimentsOrder, value);
+      if (value === "Dry") {
+        if (f.condiments["Dry"]) {
+          togglePick(f.condiments, f.condimentsOrder, "Dry");
+        } else {
+          // Dry is mutually exclusive with the sauces: it clears them.
+          f.condiments = { "Dry": true };
+          f.condimentsOrder = ["Dry"];
+        }
+      } else {
+        // a sauce clears Dry first, then toggles normally
+        if (f.condiments["Dry"]) {
+          delete f.condiments["Dry"];
+          var di = f.condimentsOrder.indexOf("Dry");
+          if (di !== -1) f.condimentsOrder.splice(di, 1);
+        }
+        togglePick(f.condiments, f.condimentsOrder, value);
+      }
       renderFlow();
     } else if (action === "sauce-pasta") {
       f.sauce = value;
