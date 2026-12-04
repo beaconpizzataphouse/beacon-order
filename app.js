@@ -69,13 +69,23 @@
   var BYO_NAME = "Build Your Own";
   var HALF_HALF_FLAVOR = "1/2 &1/2"; /* raw Square name; displayed "1/2 & 1/2" */
 
-  /* CUSTOM soup extras — OURS, not from Square. Square's modifier
-     data has no sour cream in any set, so the POS added it as a
-     $0.50 button (Nov 22 2026). Online price is $0.50 + 3% = $0.52.
-     This constant is the only place it lives: it is NOT in
+  /* CUSTOM soup add-ons — OURS, not from Square. Vince (Dec 4 2026)
+     simplified the soup step to ONLY these four: Onions, Cheddar,
+     Mozzarella/Provolone (one blend option, not two), Sour Cream.
+     All other cheeses and veggies
+     were removed from the soup step (the shared cheese / veggie_addons
+     sets are untouched — sandwiches and pasta still use them).
+     Mozzarella/Provolone is soup-only; do NOT add it to the global
+     cheese set.
+     This constant is the only place the list lives: it is NOT in
      modifiers.js, so a re-pull from Square can never wipe it.
      Shape matches modOptions: { name, display, priceCents }. */
-  var SOUP_EXTRAS = [{ name: "Sour Cream", display: "Sour Cream", priceCents: 52 }];
+  var SOUP_EXTRAS = [
+    { name: "Onions", display: "Onions", priceCents: 62 },
+    { name: "Cheddar", display: "Cheddar", priceCents: 52 },
+    { name: "Mozzarella/Provolone", display: "Mozzarella/Provolone", priceCents: 52 },
+    { name: "Sour Cream", display: "Sour Cream", priceCents: 52 }
+  ];
 
   /* ---------- winter hours (pickup scheduling) ----------
      Closed Monday + Wednesday. Open Tue/Thu/Fri/Sat 12:00-9:00 PM,
@@ -1559,15 +1569,7 @@
     } else if (f.kind === "soup") {
       t = f.name;
       s = "Add to your soup? (optional)";
-      html = '<h3 class="opt-section">Cheese</h3><div class="flow-grid">' +
-        modOptions("cheese").map(function (o) {
-          return optBtnHTML("cheese", o.name, o.display, o.priceCents, !!f.cheese[o.name]);
-        }).join("") + "</div>" +
-        '<h3 class="opt-section">Veggies</h3><div class="flow-grid">' +
-        modOptions("veggie_addons").map(function (o) {
-          return optBtnHTML("veggie", o.name, o.display, o.priceCents, !!f.veggies[o.name]);
-        }).join("") + "</div>" +
-        '<h3 class="opt-section">Extras</h3><div class="flow-grid">' +
+      html = '<div class="flow-grid">' +
         SOUP_EXTRAS.map(function (o) {
           return optBtnHTML("extra", o.name, o.display, o.priceCents, !!f.extras[o.name]);
         }).join("") + "</div>" +
