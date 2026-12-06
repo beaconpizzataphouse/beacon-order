@@ -122,7 +122,7 @@
     5: [12, 21],  /* Friday 12-9 PM */
     6: [12, 21]   /* Saturday 12-9 PM */
   };
-  var LEAD_MINUTES = 25;      /* today: earliest pickup is 25 min out */
+  var LEAD_MINUTES = 30;      /* today: earliest pickup is 30 min out */
   var PICKUP_DAYS_SHOWN = 4;  /* today + next 3 open days */
 
   var state = {
