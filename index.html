@@ -13,7 +13,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="preview-banner">Pay online by card &mdash; paid orders go straight to the kitchen.</div>
 
   <header class="site-header">
     <img class="logo" src="logo.png" alt="Beacon Pizza &amp; Tap House logo" width="64" height="64">
@@ -53,7 +52,7 @@
           <li><span>Sunday</span><span>12:00 PM &ndash; 8:00 PM</span></li>
         </ul>
         <p class="info-promo">Tuesdays &amp; Thursdays &mdash; $3 draft beers with any food order of $12.99 or more (dine-in).</p>
-        <p class="info-note">Online prices include the card processing cost. Pay securely by card when you place your order.</p>
+        <p class="info-note">Pay securely by card when you place your order.</p>
       </section>
     </section>
 
@@ -66,9 +65,25 @@
       <div id="cart-lines" class="cart-lines"></div>
       <div id="cart-empty" class="cart-empty">Tap items on the menu to add them.</div>
 
+      <div class="tip-box">
+        <h3>Add a tip for the crew <span class="tip-optional">(optional)</span></h3>
+        <div id="tip-buttons" class="tip-buttons" role="group" aria-label="Tip amount">
+          <button id="tip-15" class="tip-btn" type="button" data-tip="15" aria-pressed="false">15%</button>
+          <button id="tip-20" class="tip-btn" type="button" data-tip="20" aria-pressed="false">20%</button>
+          <button id="tip-25" class="tip-btn" type="button" data-tip="25" aria-pressed="false">25%</button>
+          <button id="tip-custom" class="tip-btn" type="button" data-tip="custom" aria-pressed="false">Custom</button>
+        </div>
+        <div id="tip-custom-row" class="tip-custom-row" hidden>
+          <label class="field-label" for="tip-custom-amount">Tip amount</label>
+          <input id="tip-custom-amount" class="field-input" type="text" inputmode="decimal" placeholder="$0.00" autocomplete="off">
+        </div>
+        <p class="tip-note">Percent is on the subtotal, before tax. No tip unless you tap one &mdash; tap again to remove it.</p>
+      </div>
+
       <div class="totals">
         <div class="total-row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
         <div class="total-row"><span>Sales tax (6%)</span><span id="tax">$0.00</span></div>
+        <div class="total-row" id="tip-row" hidden><span>Tip</span><span id="tip-amount">$0.00</span></div>
         <div class="total-row grand"><span>Total</span><span id="total">$0.00</span></div>
       </div>
 
@@ -89,7 +104,7 @@
       </div>
 
       <button id="place-btn" class="place-btn" type="button" disabled>Pay &amp; place order</button>
-      <p class="pay-note">Pay securely by card online &mdash; your paid order goes straight to the kitchen. We&rsquo;ll have it ready at your pickup time.</p>
+      <p class="pay-note">Pay securely by card online.</p>
     </aside>
   </main>
 
@@ -99,7 +114,7 @@
       <h2>My orders</h2>
       <button id="orders-back-btn" class="back-btn" type="button">Back to menu</button>
     </div>
-    <p class="orders-note">Orders placed from this device. Paid orders go straight to the kitchen.</p>
+    <p class="orders-note">Orders placed from this device.</p>
     <div id="orders-list" class="orders-list"></div>
   </main>
 

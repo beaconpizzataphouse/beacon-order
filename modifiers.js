@@ -11,7 +11,7 @@
    Green Olives stays as a topping (owner's decision).
 */
 window.BEACON_MODIFIERS = {
-  "source": "Square Dashboard > Items > Modifiers for Beacon Pizza and Tap House, read 2026-11-22 ~00:06 PST by browser (read-only, nothing changed). 27 sets, 562 options. (The browser's report said 28 sets, but the sets it listed number 27; the 562 option count matches exactly.) Online prices: copied as-is from the POS (card prices, Square catalog + 3%), built by build_data.py.",
+  "source": "pos-prices.csv (Beacon POS Price List, Dec 4 2026) Online prices: copied as-is from the POS (card prices, Square catalog + 3%), built by build_data.py.",
   "sets": {
     "add_dry_rub": [
       [ "Add spicy dry rub", 0.00 ]
@@ -73,7 +73,7 @@ window.BEACON_MODIFIERS = {
     ],
     "flats_drums": [
       [ "All Flats", 3.09 ],
-      [ "All Drums", 0.00 ]
+      [ "All Drums", 3.09 ]
     ],
     "half_half_wings": [
       [ "1/2 Plain", 0.00 ],
@@ -638,7 +638,8 @@ window.BEACON_MODIFIERS = {
       [ "BBQ on the side", 0.52 ],
       [ "Carolina on the side", 0.52 ],
       [ "Buffalo on the side", 0.52 ],
-      [ "Louisiana on the side", 0.52 ]
+      [ "Louisiana on the side", 0.52 ],
+      [ "Spicy Dry Rub on the side", 0.52 ]
     ],
     "wing_side": [
       [ "No Celery", 0.00 ],
@@ -660,6 +661,7 @@ window.BEACON_MODIFIERS = {
     "Mediteranean": "Mediterranean",
     "Peperoncini": "Pepperoncini",
     "Pepperoncinni": "Pepperoncini",
-    "Ranch on the side": "Ranch"
+    "Ranch on the side": "Ranch",
+    "Spicy Dry Rub on the side": "Spicy Dry Rub"
   }
 };

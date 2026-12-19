@@ -86,7 +86,6 @@ window.BEACON_MENU = {
       "label": "Apps & Sides",
       "items": [
         { "name": "Garlic Cheesy Bread", "price": 13.38, "description": "Fresh grated parmesan and fresh garlic on our homemade dough then cut into delightful cheesy sticks." },
-        { "name": "Parmesan Garlic Bites", "price": 8.23 },
         { "name": "Potato Skins", "price": 13.38, "description": "Twice baked potato skins loaded with bacon, cheese and green onions!" }
       ]
     },
@@ -112,25 +111,27 @@ window.BEACON_MENU = {
       "kind": "grouped",
       "groups": [
         {
-          "label": "Soda & More",
+          "label": "2 Liter Bottles",
           "items": [
-            { "name": "16 oz Fountain Drink", "price": 2.58 },
-            { "name": "2 Liter", "price": 4.07 },
-            { "name": "20 oz Bottled Soda", "price": 3.04 },
-            { "name": "20 oz Fountain Drink", "price": 2.83 },
+            { "name": "2 Liter Pepsi", "price": 5.30 },
+            { "name": "2 Liter Diet Pepsi", "price": 5.30 },
+            { "name": "2 Liter Mountain Dew", "price": 5.30 },
+            { "name": "2 Liter Orange Crush", "price": 5.30 }
+          ]
+        },
+        {
+          "label": "20 oz Bottles",
+          "items": [
+            { "name": "20 oz Pepsi", "price": 3.04 },
+            { "name": "20 oz Diet Pepsi", "price": 3.04 },
+            { "name": "20 oz Water", "price": 1.55 }
+          ]
+        },
+        {
+          "label": "More Drinks",
+          "items": [
             { "name": "Apple Juice", "price": 2.58 },
-            { "name": "Bubly", "price": 1.03 },
-            { "name": "Coffee", "price": 3.09 },
-            { "name": "Kids Cup", "price": 1.03 },
-            { "name": "Kids Milk", "price": 2.06 },
-            { "name": "Orange Juice", "price": 2.58 },
-            { "name": "Pure Leaf", "price": 3.04 },
-            { "name": "Red Bull", "price": 3.61 },
-            { "name": "Red Bull Blaster/Lotus", "price": 5.15 },
-            { "name": "Side of Clamato", "price": 2.06 },
-            { "name": "Side of OJ", "price": 1.03 },
-            { "name": "Sparkling Ice", "price": 2.06 },
-            { "name": "Water", "price": 1.55 }
+            { "name": "Pure Leaf Sweet Tea", "price": 3.04 }
           ]
         }
       ]

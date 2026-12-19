@@ -106,6 +106,24 @@
     { name: "No Bread", display: "No Bread", priceCents: 0 }
   ];
 
+  /* Extra condiments for ONE sandwich only (Vince, Dec 18 2026):
+     Horseradish $1.03 on the Beacon Prime Dip — it must NOT appear
+     on every sandwich, so it stays out of the shared condiments set
+     in modifiers.js (like SOUP_SIDES / SANDWICH_BREAD, OURS not
+     Square's). Keyed by the sandwich's exact menu name; the
+     condiments step appends these after the free condiments.
+     The Worker knows the price via EXTRA_MODS in
+     build_worker_prices.py — keep the two in sync. */
+  var SANDWICH_EXTRA_CONDIMENTS = {
+    "Beacon Prime Dip": [
+      { name: "Horseradish", display: "Horseradish", priceCents: 103 }
+    ]
+  };
+
+  function extraCondimentsFor(sandwichName) {
+    return SANDWICH_EXTRA_CONDIMENTS[sandwichName] || [];
+  }
+
   function soupSideFor(soupName) {
     return SOUP_SIDES[soupName] || null;
   }
@@ -139,6 +157,12 @@
     customerName: "",
     customerPhone: "",
     marketingOptIn: false, // coupon texts opt-in (cust-coupons checkbox)
+    /* Tip (Vince, Dec 18 2026): four choices 15/20/25/Custom,
+       NOTHING preselected — no tip unless the customer taps.
+       Tapping the selected choice again removes the tip.
+       Percentages are on the subtotal, before tax. */
+    tipChoice: null,        // null | 15 | 20 | 25 | "custom"
+    customTipCents: 0,
     /* In-flight card checkout. Created on the first Pay tap and
        kept across retries so the same order number + idempotency
        key are reused (see onPayClick). Discarded on cancel or
@@ -234,6 +258,7 @@
       amountCents: snap.totalCents,
       subtotalCents: snap.subtotalCents,
       taxCents: snap.taxCents,
+      tipCents: snap.tipCents || 0,
       orderId: checkout.orderId,
       number: checkout.orderNumber,
       customerName: snap.customerName,
@@ -569,7 +594,9 @@
   /* Build a sandwich cart line from a finished modifier flow.
      Condiments are free ($0 in the condiments set) — they add no cost,
      but they do show in the detail string and mods so the kitchen
-     sees them instead of the crew typing them into Notes. */
+     sees them instead of the crew typing them into Notes. The one
+     paid exception is a per-sandwich extra (Horseradish $1.03 on the
+     Beacon Prime Dip, SANDWICH_EXTRA_CONDIMENTS). */
   function buildSandwichLine(name, priceCents, cheeseNames, veggieNames, meatNames, condimentNames, bread) {
     var mods = [];
     /* "No Bread" (Meatball Sub only, Vince Dec 4 2026) is a $0 mod
@@ -584,7 +611,14 @@
     addMods("cheese", cheeseNames);
     addMods("veggie_addons", veggieNames);
     addMods("meats", meatNames);
-    addMods("condiments", condimentNames);
+    (condimentNames || []).forEach(function (n) {
+      var extra = extraCondimentsFor(name).filter(function (o) {
+        return o.name === n;
+      })[0];
+      mods.push({ name: displayName(n),
+                  priceCents: extra ? extra.priceCents
+                                    : modPrice("condiments", n) });
+    });
     var total = priceCents;
     for (var i = 0; i < mods.length; i++) total += mods[i].priceCents;
     /* The "Dry" mod reads "sandwich is dry" on the ticket (Vince,
@@ -668,7 +702,32 @@
     line.key = lineKey(line.name, line.size, line.detail, notes);
   }
 
-  function clearCart() { state.cart = []; }
+  function clearCart() {
+    state.cart = [];
+    state.tipChoice = null;
+    state.customTipCents = 0;
+  }
+
+  /* Tip in cents for a given subtotal. % choices recompute as the
+     cart changes; a custom amount stays as typed. Capped at the
+     subtotal — the Worker enforces the same cap server-side. */
+  function tipCentsFor(subtotalCents) {
+    var tip = 0;
+    if (state.tipChoice === 15 || state.tipChoice === 20 || state.tipChoice === 25) {
+      tip = Math.round(subtotalCents * state.tipChoice / 100);
+    } else if (state.tipChoice === "custom") {
+      tip = state.customTipCents || 0;
+    }
+    if (tip < 0) tip = 0;
+    if (tip > subtotalCents) tip = subtotalCents;
+    return tip;
+  }
+
+  /* Tap a tip choice; tapping the selected one again = no tip. */
+  function setTipChoice(choice) {
+    state.tipChoice = (state.tipChoice === choice) ? null : choice;
+    return state.tipChoice;
+  }
 
   function cartTotals() {
     var subtotal = 0;
@@ -676,7 +735,9 @@
       subtotal += state.cart[i].priceCents * state.cart[i].qty;
     }
     var tax = Math.round(subtotal * TAX_RATE);
-    return { subtotalCents: subtotal, taxCents: tax, totalCents: subtotal + tax };
+    var tip = tipCentsFor(subtotal);
+    return { subtotalCents: subtotal, taxCents: tax, tipCents: tip,
+             totalCents: subtotal + tax + tip };
   }
 
   function cartCount() {
@@ -835,6 +896,7 @@
       }),
       subtotalCents: totals.subtotalCents,
       taxCents: totals.taxCents,
+      tipCents: totals.tipCents,
       totalCents: totals.totalCents,
       placedAt: Date.now(),
       status: status
@@ -965,6 +1027,7 @@
       snapshot: {
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
+        tipCents: totals.tipCents,
         totalCents: totals.totalCents,
         customerName: state.customerName.trim(),
         customerPhone: state.customerPhone.trim(),
@@ -1577,7 +1640,10 @@
         footHTML = footBackHTML("Back") + footDoneHTML("Next", false);
       } else {
         s = "Add condiments? (optional)";
-        html = '<div class="flow-grid">' + modOptions("condiments").map(function (o) {
+        /* Free condiments for every sandwich, plus this sandwich's
+           paid extras (Horseradish on the Beacon Prime Dip only). */
+        html = '<div class="flow-grid">' +
+          modOptions("condiments").concat(extraCondimentsFor(f.name)).map(function (o) {
           return optBtnHTML("condiment", o.name, o.display, o.priceCents, !!f.condiments[o.name]);
         }).join("") + "</div>";
         footHTML = footBackHTML("Back") + footDoneHTML("Add to order", false);
@@ -1997,11 +2063,58 @@
     if (sub) sub.textContent = fmt(totals.subtotalCents);
     if (tax) tax.textContent = fmt(totals.taxCents);
     if (tot) tot.textContent = fmt(totals.totalCents);
+    var tipRow = el("tip-row"), tipAmt = el("tip-amount");
+    if (tipRow) tipRow.hidden = !(totals.tipCents > 0);
+    if (tipAmt) tipAmt.textContent = fmt(totals.tipCents);
+    renderTipButtons(totals);
     var barCount = el("cart-bar-count"), barTotal = el("cart-bar-total");
     var n = cartCount();
     if (barCount) barCount.textContent = n + (n === 1 ? " item" : " items");
     if (barTotal) barTotal.textContent = fmt(totals.totalCents);
     renderPlaceButton();
+  }
+
+  /* Tip buttons: 15/20/25 show the dollar amount for the current
+     subtotal; Custom reveals the amount input. Selected state is
+     the .active class + aria-pressed. The custom input's value is
+     never rewritten here (that would fight the customer's typing). */
+  function renderTipButtons(totals) {
+    totals = totals || cartTotals();
+    [15, 20, 25].forEach(function (pct) {
+      var btn = el("tip-" + pct);
+      if (!btn) return;
+      var amt = Math.round(totals.subtotalCents * pct / 100);
+      btn.innerHTML = pct + "%<small>" + fmt(amt) + "</small>";
+      var on = state.tipChoice === pct;
+      btn.classList.toggle("active", on);
+      if (btn.setAttribute) btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var customBtn = el("tip-custom");
+    if (customBtn) {
+      var onC = state.tipChoice === "custom";
+      customBtn.classList.toggle("active", onC);
+      if (customBtn.setAttribute) customBtn.setAttribute("aria-pressed", onC ? "true" : "false");
+    }
+    var customRow = el("tip-custom-row");
+    if (customRow) customRow.hidden = state.tipChoice !== "custom";
+  }
+
+  function onTipClick(e) {
+    var btn = closestBtn(e.target, "data-tip");
+    if (!btn) return;
+    var v = btn.getAttribute("data-tip");
+    setTipChoice(v === "custom" ? "custom" : parseInt(v, 10));
+    renderCart();
+    if (state.tipChoice === "custom") {
+      var input = el("tip-custom-amount");
+      if (input) input.focus();
+    }
+  }
+
+  function onCustomTipInput(e) {
+    var dollars = parseFloat(String(e.target.value || "").replace(/[^0-9.]/g, ""));
+    state.customTipCents = (dollars > 0) ? Math.round(dollars * 100) : 0;
+    renderCart();
   }
 
   function renderPickup() {
@@ -2117,7 +2230,9 @@
       }
     }
     if (items) {
-      items.innerHTML = order.items.map(function (it) {
+      var tipLine = (order.tipCents > 0)
+        ? "<div>Tip — " + fmt(order.tipCents) + "</div>" : "";
+      items.innerHTML = tipLine + order.items.map(function (it) {
         var size = it.size ? " " + esc(it.size) : "";
         var detail = it.detail ? " — " + esc(it.detail) : "";
         var notes = it.notes ? " (" + esc(it.notes) + ")" : "";
@@ -2255,6 +2370,10 @@
     if (state.cart.length === 0) { fail("Your order is empty — add something from the menu first."); return; }
     if (!state.customerName.trim()) { fail("Add your name so we know whose order it is.", "cust-name"); return; }
     if (!state.customerPhone.trim()) { fail("Add a phone number so we can reach you about your order.", "cust-phone"); return; }
+    if (state.tipChoice === "custom" && !(state.customTipCents > 0)) {
+      fail("Enter a tip amount, or tap Custom again for no tip.", "tip-custom-amount");
+      return;
+    }
     if (state.pickupDay == null || state.pickupTime == null) {
       fail("Pick a pickup day and time.");
       renderPickup();
@@ -2292,7 +2411,12 @@
       cart.addEventListener("click", onCartClick);
       cart.addEventListener("input", onCartInput);
     }
-    if (clear) clear.addEventListener("click", function () { clearCart(); renderCart(); });
+    if (clear) clear.addEventListener("click", function () {
+      clearCart();
+      var tci = el("tip-custom-amount");
+      if (tci) tci.value = "";
+      renderCart();
+    });
     if (cartClose) cartClose.addEventListener("click", function () { setCartOpen(false); });
     if (cartBar) cartBar.addEventListener("click", function () { setCartOpen(true); });
     if (backdrop) backdrop.addEventListener("click", function () { setCartOpen(false); });
@@ -2318,6 +2442,10 @@
       });
     }
     if (place) place.addEventListener("click", onPlaceOrder);
+    var tipBtns = el("tip-buttons");
+    if (tipBtns) tipBtns.addEventListener("click", onTipClick);
+    var tipCustomInput = el("tip-custom-amount");
+    if (tipCustomInput) tipCustomInput.addEventListener("input", onCustomTipInput);
     var payModal = el("pay-modal"), payBtn = el("pay-btn"),
         payCancel = el("pay-cancel");
     if (payBtn) payBtn.addEventListener("click", onPayClick);
@@ -2366,6 +2494,8 @@
     modPrice: modPrice, toppingSetKey: toppingSetKey, splitHalfSet: splitHalfSet,
     SOUP_EXTRAS: SOUP_EXTRAS, SOUP_SIDES: SOUP_SIDES,
     SANDWICH_BREAD: SANDWICH_BREAD,
+    SANDWICH_EXTRA_CONDIMENTS: SANDWICH_EXTRA_CONDIMENTS,
+    extraCondimentsFor: extraCondimentsFor,
     soupSideFor: soupSideFor, soupExtraPrice: soupExtraPrice,
     buildPizzaLine: buildPizzaLine, buildHalfHalfLine: buildHalfHalfLine,
     buildWholePlusExtrasLine: buildWholePlusExtrasLine,
@@ -2376,6 +2506,7 @@
     changeQty: changeQty, removeLine: removeLine,
     setLineNotes: setLineNotes, clearCart: clearCart,
     cartTotals: cartTotals, cartCount: cartCount,
+    tipCentsFor: tipCentsFor, setTipChoice: setTipChoice,
     placeOrder: placeOrder, buildOrder: buildOrder,
     placePaidOrder: placePaidOrder,
     SQUARE_APP_ID: SQUARE_APP_ID, SQUARE_LOCATION_ID: SQUARE_LOCATION_ID,

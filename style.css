@@ -315,6 +315,28 @@ body.cart-open .cart-close-btn { display: block; }
 }
 .line-notes:focus { outline: none; border-color: var(--accent); }
 
+/* ---------- tip selector (Vince, Dec 18 2026) ---------- */
+.tip-box { margin-top: 16px; border-top: 2px solid var(--line); padding-top: 14px; }
+.tip-box h3 { margin: 0 0 10px; font-size: 19px; }
+.tip-optional { color: var(--muted); font-size: 15px; font-weight: 600; }
+.tip-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tip-btn {
+  min-height: 64px;
+  padding: 8px 4px;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.tip-btn small { display: block; font-size: 14px; color: var(--muted); font-weight: 700; }
+.tip-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
+.tip-btn.active small { color: rgba(255, 255, 255, 0.85); }
+.tip-custom-row { margin-top: 4px; }
+.tip-note { margin: 10px 0 0; font-size: 15px; color: var(--muted); line-height: 1.4; }
+
 .totals { margin-top: 16px; border-top: 2px solid var(--line); padding-top: 12px; }
 .total-row {
   display: flex;
