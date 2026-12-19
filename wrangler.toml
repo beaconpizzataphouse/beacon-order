@@ -1,0 +1,7 @@
+name = "beacon-order-api"
+main = "worker-kds-merged.js"
+compatibility_date = "2026-12-18"
+
+[[kv_namespaces]]
+binding = "ORDERS"
+id = "3e76572aaefe4a4db55a1eaf23ced0a9"
